@@ -94,6 +94,14 @@ export function TaskDetailDrawer({ task, open, onOpenChange }: Props) {
     setChecklist(prev => prev.map(c => c.id === id ? { ...c, is_done: !c.is_done } : c));
   };
 
+  const removeCheckItem = (id: string) => {
+    setChecklist(prev => prev.filter(c => c.id !== id));
+  };
+
+  const updateCheckItemText = (id: string, text: string) => {
+    setChecklist(prev => prev.map(c => c.id === id ? { ...c, text } : c));
+  };
+
   const addCheckItem = () => {
     if (!newCheckItem.trim()) return;
     setChecklist(prev => [...prev, { id: `cl-new-${Date.now()}`, task_id: task.id, text: newCheckItem.trim(), is_done: false }]);
@@ -227,13 +235,24 @@ export function TaskDetailDrawer({ task, open, onOpenChange }: Props) {
               )}
               <div className="space-y-1">
                 {checklist.map(item => (
-                  <label
+                  <div
                     key={item.id}
-                    className="flex items-center gap-2 p-2 rounded-md hover:bg-muted/50 cursor-pointer group"
+                    className="flex items-center gap-2 p-2 rounded-md hover:bg-muted/50 group"
                   >
                     <Checkbox checked={item.is_done} onCheckedChange={() => toggleCheck(item.id)} />
-                    <span className={`text-sm flex-1 ${item.is_done ? 'line-through text-muted-foreground' : ''}`}>{item.text}</span>
-                  </label>
+                    <input
+                      type="text"
+                      value={item.text}
+                      onChange={e => updateCheckItemText(item.id, e.target.value)}
+                      className={`text-sm flex-1 bg-transparent outline-none border-b border-transparent focus:border-primary/30 transition-colors ${item.is_done ? 'line-through text-muted-foreground' : ''}`}
+                    />
+                    <button
+                      onClick={() => removeCheckItem(item.id)}
+                      className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
                 ))}
               </div>
               <div className="flex gap-2">
