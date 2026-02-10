@@ -15,7 +15,7 @@ import {
 import type { AppRole } from '@/types';
 
 const navItems = [
-  { label: 'Meu Dia', icon: Sun, path: '/', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'COLLABORATOR', 'HR_SST'] },
+  { label: 'Meu Dia', icon: Sun, path: '/meu-dia', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'COLLABORATOR', 'HR_SST'] },
   { label: 'Tarefas', icon: CheckSquare, path: '/tarefas', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'COLLABORATOR'] },
   { label: 'Dashboards', icon: LayoutDashboard, path: '/dashboards', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'HR_SST'] },
   { label: 'Ritmo', icon: Activity, path: '/ritmo', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'COLLABORATOR'] },
