@@ -416,3 +416,112 @@ export function useSquadMembers() {
     },
   });
 }
+
+// ─── Measurements ───
+export function useMeasurements() {
+  return useQuery({
+    queryKey: ['measurements'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('measurements')
+        .select('*, projects(name)')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useCreateMeasurement() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (measurement: Record<string, any>) => {
+      const { data, error } = await supabase
+        .from('measurements')
+        .insert([measurement] as any)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['measurements'] });
+    },
+  });
+}
+
+// ─── Timesheet ───
+export function useTimesheetEntries(startDate?: string, endDate?: string) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['timesheet', user?.id, startDate, endDate],
+    enabled: !!user,
+    queryFn: async () => {
+      let query = supabase
+        .from('timesheet_entries')
+        .select('*, projects(name)')
+        .order('date', { ascending: true });
+      if (startDate) query = query.gte('date', startDate);
+      if (endDate) query = query.lte('date', endDate);
+      const { data, error } = await query;
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useCreateTimesheetEntry() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (entry: Record<string, any>) => {
+      const { data, error } = await supabase
+        .from('timesheet_entries')
+        .insert([entry] as any)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['timesheet'] });
+    },
+  });
+}
+
+// ─── Create Project (Obra) ───
+export function useCreateProject() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (project: Record<string, any>) => {
+      const { data, error } = await supabase
+        .from('projects')
+        .insert([project] as any)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['projects'] });
+    },
+  });
+}
+
+export function useUpdateProject() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...updates }: { id: string } & Record<string, any>) => {
+      const { data, error } = await supabase
+        .from('projects')
+        .update({ ...updates, updated_at: new Date().toISOString() } as any)
+        .eq('id', id)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['projects'] });
+    },
+  });
+}
