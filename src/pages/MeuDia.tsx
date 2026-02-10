@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { useAuth } from '@/contexts/AuthContext';
-import { getTasksByUser, mockOrg } from '@/data/mock-data';
+import { useMyTasks, useCreateCheckin, useCreateCheckout } from '@/hooks/use-supabase-data';
 import CheckinModal from '@/components/wellbeing/CheckinModal';
 import CheckoutModal from '@/components/wellbeing/CheckoutModal';
 import InactivityModal from '@/components/wellbeing/InactivityModal';
@@ -15,7 +15,11 @@ import type { InactivityResponse } from '@/types';
 import type { HelpFormData } from '@/components/wellbeing/InactivityModal';
 
 export default function MeuDia() {
-  const { profile } = useAuth();
+  const { user } = useAuth();
+  const { data: myTasks = [], isLoading } = useMyTasks();
+  const createCheckin = useCreateCheckin();
+  const createCheckout = useCreateCheckout();
+
   const [ritoOpen, setRitoOpen] = useState(false);
   const [checkinOpen, setCheckinOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -24,7 +28,6 @@ export default function MeuDia() {
   const [focusMinutes, setFocusMinutes] = useState(25);
   const [elapsed, setElapsed] = useState(0);
 
-  const myTasks = getTasksByUser(profile?.id || '');
   const doingTasks = myTasks.filter(t => t.status === 'DOING');
   const todoTasks = myTasks.filter(t => t.status === 'TODO');
   const priorities = [...doingTasks, ...todoTasks].slice(0, 3);
@@ -34,7 +37,7 @@ export default function MeuDia() {
   }, []);
 
   const { suppressForToday } = useInactivityDetector({
-    thresholdMinutes: mockOrg.policies.inactivity_minutes,
+    thresholdMinutes: 30,
     enabled: ritoOpen,
     hasFocusSession: focusActive,
     onInactive: handleInactivity,
@@ -106,6 +109,15 @@ export default function MeuDia() {
         open={checkinOpen}
         onOpenChange={setCheckinOpen}
         onSubmit={(data) => {
+          createCheckin.mutate({
+            user_id: user!.id,
+            mood_score: data.mood,
+            energy_score: data.energy,
+            focus_score: data.focus,
+            humor_score: data.humor,
+            blockers_tags: data.blockers,
+            honor_goal: data.honorGoal,
+          });
           setRitoOpen(true);
           setCheckinOpen(false);
           toast({ title: 'Rito aberto! ☀️', description: `Meta do dia: ${data.honorGoal || 'Fazer o meu melhor'}` });
@@ -116,6 +128,12 @@ export default function MeuDia() {
         open={checkoutOpen}
         onOpenChange={setCheckoutOpen}
         onSubmit={(data) => {
+          createCheckout.mutate({
+            user_id: user!.id,
+            day_score: data.dayScore,
+            weighted_tags: data.weightedTags,
+            proud_moment: data.proudMoment,
+          });
           setRitoOpen(false);
           setCheckoutOpen(false);
           toast({ title: 'Rito encerrado 🌙', description: 'Descanse bem. Até amanhã!' });
@@ -138,7 +156,9 @@ export default function MeuDia() {
             <CardTitle className="text-base font-display">Prioridades do dia</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            {priorities.length === 0 ? (
+            {isLoading ? (
+              <p className="text-sm text-muted-foreground">Carregando...</p>
+            ) : priorities.length === 0 ? (
               <p className="text-sm text-muted-foreground">Nenhuma tarefa em andamento.</p>
             ) : (
               priorities.map((task, i) => (
@@ -255,16 +275,16 @@ export default function MeuDia() {
             <div className="space-y-3">
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">Foco acumulado</span>
-                <span className="text-sm font-semibold">50 min</span>
+                <span className="text-sm font-semibold">— min</span>
               </div>
-              <Progress value={50 / (focusMinutes * 4) * 100} className="h-2" />
+              <Progress value={0} className="h-2" />
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">Tarefas em andamento</span>
                 <span className="text-sm font-semibold">{doingTasks.length}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">Interrupções</span>
-                <span className="text-sm font-semibold">1</span>
+                <span className="text-sm font-semibold">—</span>
               </div>
             </div>
           </CardContent>

@@ -9,7 +9,7 @@ import { Switch } from '@/components/ui/switch';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { mockSquads } from '@/data/mock-data';
+import { useSquads } from '@/hooks/use-supabase-data';
 import type { NR1Category, NR1Severity, NR1Frequency } from '@/types';
 
 interface Props {
@@ -26,12 +26,16 @@ interface Props {
 }
 
 export function NewReportModal({ open, onOpenChange, onSubmit }: Props) {
+  const { data: squads = [] } = useSquads();
   const [category, setCategory] = useState<NR1Category>('psychosocial');
   const [severity, setSeverity] = useState<NR1Severity>('medium');
   const [frequency, setFrequency] = useState<NR1Frequency>('once');
-  const [squadId, setSquadId] = useState(mockSquads[0].id);
+  const [squadId, setSquadId] = useState('');
   const [description, setDescription] = useState('');
   const [isAnonymous, setIsAnonymous] = useState(false);
+
+  // Set default squad when loaded
+  if (!squadId && squads.length > 0) setSquadId(squads[0].id);
 
   const handleSubmit = () => {
     if (!description.trim()) return;
@@ -74,7 +78,6 @@ export function NewReportModal({ open, onOpenChange, onSubmit }: Props) {
               </Select>
             </div>
           </div>
-
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs">Frequência</Label>
@@ -91,30 +94,17 @@ export function NewReportModal({ open, onOpenChange, onSubmit }: Props) {
               <Select value={squadId} onValueChange={setSquadId}>
                 <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {mockSquads.map(s => (
-                    <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
-                  ))}
+                  {squads.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
           </div>
-
           <div className="space-y-1.5">
             <Label className="text-xs">Descrição</Label>
-            <Textarea
-              placeholder="Descreva a situação com o máximo de detalhes que se sentir confortável..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={4}
-              className="text-sm"
-            />
+            <Textarea placeholder="Descreva a situação com o máximo de detalhes que se sentir confortável..." value={description} onChange={(e) => setDescription(e.target.value)} rows={4} className="text-sm" />
           </div>
-
           <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-            <div>
-              <Label className="text-sm">Relato anônimo</Label>
-              <p className="text-[10px] text-muted-foreground">Sua identidade não será registrada</p>
-            </div>
+            <div><Label className="text-sm">Relato anônimo</Label><p className="text-[10px] text-muted-foreground">Sua identidade não será registrada</p></div>
             <Switch checked={isAnonymous} onCheckedChange={setIsAnonymous} />
           </div>
         </div>

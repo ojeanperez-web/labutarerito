@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { LayoutGrid, List, GanttChart, Plus, Filter, X, AlertTriangle } from 'lucide-react';
+import { LayoutGrid, List, GanttChart, Plus, Filter, X, AlertTriangle, Loader2 } from 'lucide-react';
 import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-pangea/dnd';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -8,7 +8,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { mockTasks as initialTasks, getUserById, getProjectById, mockProjects, mockUsers } from '@/data/mock-data';
+import { useTasks, useUpdateTask, useCreateTask, useCreateStatusEvent, useProjects, useProfiles } from '@/hooks/use-supabase-data';
+import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/hooks/use-toast';
 import { TaskDetailDrawer } from '@/components/tasks/TaskDetailDrawer';
 import { NewTaskModal, type TaskTemplateData } from '@/components/tasks/NewTaskModal';
@@ -26,31 +27,24 @@ const statusColumns: { status: TaskStatus; label: string; color: string }[] = [
 ];
 
 const statusLabels: Record<TaskStatus, string> = {
-  BACKLOG: 'Backlog',
-  TODO: 'A Fazer',
-  DOING: 'Fazendo',
-  BLOCKED: 'Bloqueado',
-  DONE: 'Concluído',
+  BACKLOG: 'Backlog', TODO: 'A Fazer', DOING: 'Fazendo', BLOCKED: 'Bloqueado', DONE: 'Concluído',
 };
 
 const priorityColors: Record<string, string> = {
-  low: 'text-priority-low',
-  medium: 'text-priority-medium',
-  high: 'text-priority-high',
-  critical: 'text-priority-critical',
+  low: 'text-priority-low', medium: 'text-priority-medium', high: 'text-priority-high', critical: 'text-priority-critical',
 };
 
-function TaskCard({ task, isDragging, onClick }: { task: Task; isDragging?: boolean; onClick?: () => void }) {
-  const owner = getUserById(task.owner_id);
-  const project = getProjectById(task.project_id);
+function TaskCard({ task, profiles, projects, isDragging, onClick }: {
+  task: any; profiles: any[]; projects: any[]; isDragging?: boolean; onClick?: () => void;
+}) {
+  const owner = profiles.find(p => p.id === task.owner_id);
+  const project = projects.find(p => p.id === task.project_id);
 
   return (
     <Card onClick={onClick} className={`cursor-grab active:cursor-grabbing transition-shadow border border-border/60 ${isDragging ? 'shadow-lg ring-2 ring-primary/20 rotate-1' : 'hover:shadow-md'}`}>
       <CardContent className="p-3 space-y-2">
         {project && (
-          <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-wide">
-            {project.name}
-          </p>
+          <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-wide">{project.name}</p>
         )}
         <p className="text-sm font-medium leading-snug">{task.title}</p>
         <div className="flex items-center justify-between">
@@ -66,7 +60,7 @@ function TaskCard({ task, isDragging, onClick }: { task: Task; isDragging?: bool
           </div>
           {owner && (
             <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[9px] font-semibold text-primary">
-              {owner.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
+              {owner.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2)}
             </div>
           )}
         </div>
@@ -76,9 +70,16 @@ function TaskCard({ task, isDragging, onClick }: { task: Task; isDragging?: bool
 }
 
 export default function Tarefas() {
+  const { profile } = useAuth();
+  const { data: tasks = [], isLoading } = useTasks();
+  const { data: projects = [] } = useProjects();
+  const { data: profiles = [] } = useProfiles();
+  const updateTask = useUpdateTask();
+  const createTask = useCreateTask();
+  const createStatusEvent = useCreateStatusEvent();
+
   const [view, setView] = useState<'board' | 'list' | 'timeline'>('board');
-  const [tasks, setTasks] = useState<Task[]>([...initialTasks]);
-  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+  const [selectedTask, setSelectedTask] = useState<any | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [blockerOpen, setBlockerOpen] = useState(false);
@@ -88,15 +89,10 @@ export default function Tarefas() {
   const [filterOwner, setFilterOwner] = useState<string>('all');
 
   const hasFilters = filterProject !== 'all' || filterPriority !== 'all' || filterOwner !== 'all';
-
-  const clearFilters = () => {
-    setFilterProject('all');
-    setFilterPriority('all');
-    setFilterOwner('all');
-  };
+  const clearFilters = () => { setFilterProject('all'); setFilterPriority('all'); setFilterOwner('all'); };
 
   const filteredTasks = useMemo(() => {
-    return tasks.filter(t => {
+    return tasks.filter((t: any) => {
       if (filterProject !== 'all' && t.project_id !== filterProject) return false;
       if (filterPriority !== 'all' && t.priority !== filterPriority) return false;
       if (filterOwner !== 'all' && t.owner_id !== filterOwner) return false;
@@ -104,35 +100,38 @@ export default function Tarefas() {
     });
   }, [tasks, filterProject, filterPriority, filterOwner]);
 
-  // Unique owners from tasks
-  const taskOwnerIds = [...new Set(tasks.map(t => t.owner_id))];
+  const taskOwnerIds = [...new Set(tasks.map((t: any) => t.owner_id).filter(Boolean))];
 
-  const openTask = (task: Task) => {
-    setSelectedTask(task);
-    setDrawerOpen(true);
-  };
+  const openTask = (task: any) => { setSelectedTask(task); setDrawerOpen(true); };
 
-  const handleTaskCreated = (task: Task) => {
-    setTasks(prev => [...prev, task]);
+  const handleTaskCreated = (taskData: Task) => {
+    createTask.mutate({
+      title: taskData.title,
+      description: taskData.description,
+      purpose: taskData.purpose,
+      priority: taskData.priority,
+      status: taskData.status,
+      due_date: taskData.due_date,
+      project_id: taskData.project_id || null,
+      owner_id: taskData.owner_id || profile?.id || null,
+      created_by: profile?.id || null,
+      squad_id: taskData.squad_id || null,
+      collaborator_ids: taskData.collaborator_ids || [],
+    });
     setTemplateData(null);
   };
 
   const handleTemplateSelect = (template: TaskTemplate) => {
-    setTemplateData({
-      title: template.title,
-      description: template.description,
-      purpose: template.purpose,
-      priority: template.priority,
-    });
+    setTemplateData({ title: template.title, description: template.description, purpose: template.purpose, priority: template.priority });
     setNewTaskOpen(true);
   };
 
   const handleBlock = (taskId: string, blockerType: BlockerType, reason: string) => {
-    setTasks(prev => prev.map(t =>
-      t.id === taskId
-        ? { ...t, status: 'BLOCKED' as TaskStatus, updated_at: new Date().toISOString() }
-        : t
-    ));
+    const task = tasks.find((t: any) => t.id === taskId);
+    updateTask.mutate({ id: taskId, status: 'BLOCKED' });
+    if (task) {
+      createStatusEvent.mutate({ task_id: taskId, from_status: task.status, to_status: 'BLOCKED', user_id: profile?.id || null });
+    }
   };
 
   const handleDragEnd = (result: DropResult) => {
@@ -142,40 +141,26 @@ export default function Tarefas() {
 
     const newStatus = destination.droppableId as TaskStatus;
     const oldStatus = source.droppableId as TaskStatus;
+    const task = tasks.find((t: any) => t.id === draggableId);
 
-    setTasks(prev => {
-      const updated = [...prev];
-      const taskIndex = updated.findIndex(t => t.id === draggableId);
-      if (taskIndex === -1) return prev;
+    const updates: Record<string, any> = { id: draggableId, status: newStatus };
+    if (newStatus === 'DONE' && oldStatus !== 'DONE') updates.completed_at = new Date().toISOString();
+    else if (newStatus !== 'DONE') updates.completed_at = null;
+    if (!task?.first_progress_at && oldStatus === 'BACKLOG' && newStatus !== 'BACKLOG') {
+      updates.first_progress_at = new Date().toISOString();
+    }
 
-      const task = { ...updated[taskIndex] };
-      task.status = newStatus;
-      task.updated_at = new Date().toISOString();
+    updateTask.mutate(updates);
+    createStatusEvent.mutate({ task_id: draggableId, from_status: oldStatus, to_status: newStatus, user_id: profile?.id || null });
 
-      // Set completed_at when moving to DONE
-      if (newStatus === 'DONE' && oldStatus !== 'DONE') {
-        task.completed_at = new Date().toISOString();
-      } else if (newStatus !== 'DONE') {
-        task.completed_at = null;
-      }
-
-      // Set first_progress_at when first moving out of BACKLOG
-      if (!task.first_progress_at && oldStatus === 'BACKLOG' && newStatus !== 'BACKLOG') {
-        task.first_progress_at = new Date().toISOString();
-      }
-
-      updated[taskIndex] = task;
-      return updated;
-    });
-
-    toast({
-      title: `Tarefa movida para ${statusLabels[newStatus]}`,
-      description: `"${tasks.find(t => t.id === draggableId)?.title}"`,
-    });
+    toast({ title: `Tarefa movida para ${statusLabels[newStatus]}`, description: `"${task?.title}"` });
   };
 
-  // Group tasks by status preserving order
-  const getTasksForColumn = (status: TaskStatus) => filteredTasks.filter(t => t.status === status);
+  const getTasksForColumn = (status: TaskStatus) => filteredTasks.filter((t: any) => t.status === status);
+
+  if (isLoading) {
+    return <div className="flex items-center justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+  }
 
   return (
     <div className="space-y-4">
@@ -187,15 +172,9 @@ export default function Tarefas() {
         <div className="flex items-center gap-2">
           <Tabs value={view} onValueChange={(v) => setView(v as any)}>
             <TabsList className="h-8">
-              <TabsTrigger value="board" className="gap-1 text-xs px-2">
-                <LayoutGrid className="h-3 w-3" /> Board
-              </TabsTrigger>
-              <TabsTrigger value="list" className="gap-1 text-xs px-2">
-                <List className="h-3 w-3" /> Lista
-              </TabsTrigger>
-              <TabsTrigger value="timeline" className="gap-1 text-xs px-2">
-                <GanttChart className="h-3 w-3" /> Timeline
-              </TabsTrigger>
+              <TabsTrigger value="board" className="gap-1 text-xs px-2"><LayoutGrid className="h-3 w-3" /> Board</TabsTrigger>
+              <TabsTrigger value="list" className="gap-1 text-xs px-2"><List className="h-3 w-3" /> Lista</TabsTrigger>
+              <TabsTrigger value="timeline" className="gap-1 text-xs px-2"><GanttChart className="h-3 w-3" /> Timeline</TabsTrigger>
             </TabsList>
           </Tabs>
           <TaskTemplates onSelect={handleTemplateSelect} />
@@ -212,20 +191,14 @@ export default function Tarefas() {
       <div className="flex items-center gap-2 flex-wrap">
         <Filter className="h-3.5 w-3.5 text-muted-foreground" />
         <Select value={filterProject} onValueChange={setFilterProject}>
-          <SelectTrigger className="h-8 w-[150px] text-xs">
-            <SelectValue placeholder="Projeto" />
-          </SelectTrigger>
+          <SelectTrigger className="h-8 w-[150px] text-xs"><SelectValue placeholder="Projeto" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todos projetos</SelectItem>
-            {mockProjects.map(p => (
-              <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-            ))}
+            {projects.map((p: any) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={filterPriority} onValueChange={setFilterPriority}>
-          <SelectTrigger className="h-8 w-[130px] text-xs">
-            <SelectValue placeholder="Prioridade" />
-          </SelectTrigger>
+          <SelectTrigger className="h-8 w-[130px] text-xs"><SelectValue placeholder="Prioridade" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todas</SelectItem>
             <SelectItem value="critical">🔴 Crítica</SelectItem>
@@ -235,14 +208,12 @@ export default function Tarefas() {
           </SelectContent>
         </Select>
         <Select value={filterOwner} onValueChange={setFilterOwner}>
-          <SelectTrigger className="h-8 w-[150px] text-xs">
-            <SelectValue placeholder="Responsável" />
-          </SelectTrigger>
+          <SelectTrigger className="h-8 w-[150px] text-xs"><SelectValue placeholder="Responsável" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todos</SelectItem>
             {taskOwnerIds.map(id => {
-              const u = getUserById(id);
-              return u ? <SelectItem key={id} value={id}>{u.name}</SelectItem> : null;
+              const u = profiles.find((p: any) => p.id === id);
+              return u ? <SelectItem key={id as string} value={id as string}>{u.name}</SelectItem> : null;
             })}
           </SelectContent>
         </Select>
@@ -253,7 +224,7 @@ export default function Tarefas() {
         )}
       </div>
 
-      {/* Kanban Board with Drag & Drop */}
+      {/* Kanban Board */}
       {view === 'board' && (
         <DragDropContext onDragEnd={handleDragEnd}>
           <div className="flex gap-4 overflow-x-auto pb-4">
@@ -264,9 +235,7 @@ export default function Tarefas() {
                   <div className="flex items-center gap-2 mb-3 px-1">
                     <div className={`h-2 w-2 rounded-full ${col.color}`} />
                     <span className="text-sm font-semibold text-foreground">{col.label}</span>
-                    <Badge variant="secondary" className="text-[10px] px-1.5 h-4">
-                      {columnTasks.length}
-                    </Badge>
+                    <Badge variant="secondary" className="text-[10px] px-1.5 h-4">{columnTasks.length}</Badge>
                   </div>
                   <Droppable droppableId={col.status}>
                     {(provided, snapshot) => (
@@ -274,20 +243,14 @@ export default function Tarefas() {
                         ref={provided.innerRef}
                         {...provided.droppableProps}
                         className={`space-y-2 min-h-[200px] p-2 rounded-lg transition-colors ${
-                          snapshot.isDraggingOver
-                            ? 'bg-primary/5 ring-2 ring-primary/20 ring-dashed'
-                            : 'bg-muted/30'
+                          snapshot.isDraggingOver ? 'bg-primary/5 ring-2 ring-primary/20 ring-dashed' : 'bg-muted/30'
                         }`}
                       >
-                        {columnTasks.map((task, index) => (
+                        {columnTasks.map((task: any, index: number) => (
                           <Draggable key={task.id} draggableId={task.id} index={index}>
                             {(provided, snapshot) => (
-                              <div
-                                ref={provided.innerRef}
-                                {...provided.draggableProps}
-                                {...provided.dragHandleProps}
-                              >
-                                <TaskCard task={task} isDragging={snapshot.isDragging} onClick={() => openTask(task)} />
+                              <div ref={provided.innerRef} {...provided.draggableProps} {...provided.dragHandleProps}>
+                                <TaskCard task={task} profiles={profiles} projects={projects} isDragging={snapshot.isDragging} onClick={() => openTask(task)} />
                               </div>
                             )}
                           </Draggable>
@@ -317,21 +280,15 @@ export default function Tarefas() {
               </tr>
             </thead>
             <tbody>
-              {filteredTasks.map(task => {
-                const owner = getUserById(task.owner_id);
+              {filteredTasks.map((task: any) => {
+                const owner = profiles.find((p: any) => p.id === task.owner_id);
                 return (
                   <tr key={task.id} className="border-b hover:bg-muted/30 cursor-pointer transition-colors" onClick={() => openTask(task)}>
                     <td className="p-3 font-medium">{task.title}</td>
-                    <td className="p-3">
-                      <Badge variant="secondary" className="text-[10px]">{task.status}</Badge>
-                    </td>
-                    <td className="p-3">
-                      <span className={`text-xs font-semibold ${priorityColors[task.priority]}`}>{task.priority}</span>
-                    </td>
+                    <td className="p-3"><Badge variant="secondary" className="text-[10px]">{task.status}</Badge></td>
+                    <td className="p-3"><span className={`text-xs font-semibold ${priorityColors[task.priority]}`}>{task.priority}</span></td>
                     <td className="p-3 text-muted-foreground">{owner?.name || '—'}</td>
-                    <td className="p-3 text-muted-foreground">
-                      {task.due_date ? new Date(task.due_date).toLocaleDateString('pt-BR') : '—'}
-                    </td>
+                    <td className="p-3 text-muted-foreground">{task.due_date ? new Date(task.due_date).toLocaleDateString('pt-BR') : '—'}</td>
                   </tr>
                 );
               })}
@@ -341,9 +298,8 @@ export default function Tarefas() {
       )}
 
       {/* Timeline View */}
-      {view === 'timeline' && (
-        <TaskTimeline tasks={filteredTasks} onTaskClick={openTask} />
-      )}
+      {view === 'timeline' && <TaskTimeline tasks={filteredTasks} onTaskClick={openTask} />}
+
       <TaskDetailDrawer task={selectedTask} open={drawerOpen} onOpenChange={setDrawerOpen} />
       <NewTaskModal open={newTaskOpen} onOpenChange={setNewTaskOpen} onTaskCreated={handleTaskCreated} templateData={templateData} />
       <QuickBlockerModal open={blockerOpen} onOpenChange={setBlockerOpen} tasks={tasks} onBlock={handleBlock} />
