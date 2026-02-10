@@ -14,14 +14,22 @@ import { mockUsers, mockProjects, mockCurrentUser } from '@/data/mock-data';
 import { toast } from '@/hooks/use-toast';
 import type { Task, TaskPriority, TaskStatus } from '@/types';
 
+export interface TaskTemplateData {
+  title?: string;
+  description?: string;
+  purpose?: string;
+  priority?: TaskPriority;
+}
+
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onTaskCreated: (task: Task) => void;
   defaultStatus?: TaskStatus;
+  templateData?: TaskTemplateData | null;
 }
 
-export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus = 'TODO' }: Props) {
+export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus = 'TODO', templateData }: Props) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [purpose, setPurpose] = useState('');
@@ -29,6 +37,16 @@ export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus 
   const [dueDate, setDueDate] = useState('');
   const [projectId, setProjectId] = useState(mockProjects[0]?.id || '');
   const [ownerId, setOwnerId] = useState(mockCurrentUser.id);
+
+  // Apply template data when it changes
+  const [lastTemplate, setLastTemplate] = useState<TaskTemplateData | null>(null);
+  if (templateData && templateData !== lastTemplate) {
+    setLastTemplate(templateData);
+    setTitle(templateData.title || '');
+    setDescription(templateData.description || '');
+    setPurpose(templateData.purpose || '');
+    setPriority(templateData.priority || 'medium');
+  }
 
   const reset = () => {
     setTitle(''); setDescription(''); setPurpose('');
