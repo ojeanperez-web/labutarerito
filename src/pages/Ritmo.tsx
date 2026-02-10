@@ -1,32 +1,32 @@
 import { Clock, Zap, AlertTriangle, Flame, BarChart3, TrendingUp } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { mockCheckins, mockFocusSessions } from '@/data/mock-data';
+import { useCheckins, useFocusSessions, useMyTasks } from '@/hooks/use-supabase-data';
 import { useAuth } from '@/contexts/AuthContext';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer, AreaChart, Area } from 'recharts';
-
-const focusByDay = [
-  { day: 'Seg', minutes: 120 },
-  { day: 'Ter', minutes: 95 },
-  { day: 'Qua', minutes: 140 },
-  { day: 'Qui', minutes: 80 },
-  { day: 'Sex', minutes: 110 },
-];
-
-const moodTrend = [
-  { day: 'Seg', mood: 4 },
-  { day: 'Ter', mood: 3 },
-  { day: 'Qua', mood: 4 },
-  { day: 'Qui', mood: 5 },
-  { day: 'Sex', mood: 4 },
-];
 
 export default function Ritmo() {
   const { role } = useAuth();
   const isLeader = ['DIRECTOR', 'MANAGER', 'COORDINATOR'].includes(role || '');
+  const { data: checkins = [] } = useCheckins();
+  const { data: focusSessions = [] } = useFocusSessions();
+  const { data: myTasks = [] } = useMyTasks();
 
-  const totalFocusWeek = focusByDay.reduce((s, d) => s + d.minutes, 0);
-  const streak = 5; // mock
+  const totalFocusMin = focusSessions.reduce((s, f) => s + (f.minutes || 0), 0);
+  const totalInterruptions = focusSessions.reduce((s, f) => s + (f.interruptions_count || 0), 0);
+  const blockedCount = myTasks.filter(t => t.status === 'BLOCKED').length;
+
+  // Build mood trend from last 5 checkins
+  const moodTrend = checkins.slice(0, 7).reverse().map((c, i) => ({
+    day: new Date(c.date).toLocaleDateString('pt-BR', { weekday: 'short' }),
+    mood: c.mood_score,
+  }));
+
+  // Focus by day (simplified from sessions)
+  const focusByDay = checkins.slice(0, 5).reverse().map((c, i) => ({
+    day: new Date(c.date).toLocaleDateString('pt-BR', { weekday: 'short' }),
+    minutes: Math.round(totalFocusMin / Math.max(checkins.length, 1)),
+  }));
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -37,16 +37,15 @@ export default function Ritmo() {
         </p>
       </div>
 
-      {/* Personal Analytics */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-2">
               <Clock className="h-4 w-4 text-primary" />
-              <p className="text-xs text-muted-foreground font-medium">Foco semanal</p>
+              <p className="text-xs text-muted-foreground font-medium">Foco total</p>
             </div>
-            <p className="text-2xl font-display font-bold">{Math.round(totalFocusWeek / 60)}h</p>
-            <Progress value={(totalFocusWeek / (8 * 60 * 5)) * 100} className="h-1.5 mt-2" />
+            <p className="text-2xl font-display font-bold">{Math.round(totalFocusMin / 60)}h</p>
+            <Progress value={Math.min((totalFocusMin / (8 * 60 * 5)) * 100, 100)} className="h-1.5 mt-2" />
           </CardContent>
         </Card>
         <Card>
@@ -55,8 +54,8 @@ export default function Ritmo() {
               <Zap className="h-4 w-4 text-accent" />
               <p className="text-xs text-muted-foreground font-medium">Interrupções</p>
             </div>
-            <p className="text-2xl font-display font-bold">3</p>
-            <p className="text-[10px] text-muted-foreground">esta semana</p>
+            <p className="text-2xl font-display font-bold">{totalInterruptions}</p>
+            <p className="text-[10px] text-muted-foreground">total registrado</p>
           </CardContent>
         </Card>
         <Card>
@@ -65,7 +64,7 @@ export default function Ritmo() {
               <AlertTriangle className="h-4 w-4 text-destructive" />
               <p className="text-xs text-muted-foreground font-medium">Bloqueios</p>
             </div>
-            <p className="text-2xl font-display font-bold">1</p>
+            <p className="text-2xl font-display font-bold">{blockedCount}</p>
             <p className="text-[10px] text-muted-foreground">ativo agora</p>
           </CardContent>
         </Card>
@@ -75,20 +74,18 @@ export default function Ritmo() {
               <Flame className="h-4 w-4 text-secondary" />
               <p className="text-xs text-muted-foreground font-medium">Streak</p>
             </div>
-            <p className="text-2xl font-display font-bold">{streak} dias</p>
-            <p className="text-[10px] text-muted-foreground">cuidando do ritmo</p>
+            <p className="text-2xl font-display font-bold">{checkins.length} dias</p>
+            <p className="text-[10px] text-muted-foreground">check-ins feitos</p>
           </CardContent>
         </Card>
       </div>
 
       <div className="grid md:grid-cols-2 gap-4">
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-display">Foco diário (min)</CardTitle>
-          </CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm font-display">Foco diário (min)</CardTitle></CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={200}>
-              <AreaChart data={focusByDay}>
+              <AreaChart data={focusByDay.length > 0 ? focusByDay : [{ day: '—', minutes: 0 }]}>
                 <defs>
                   <linearGradient id="focusGradient" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.3} />
@@ -105,12 +102,10 @@ export default function Ritmo() {
         </Card>
 
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-display">Humor (check-in)</CardTitle>
-          </CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm font-display">Humor (check-in)</CardTitle></CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={200}>
-              <LineChart data={moodTrend}>
+              <LineChart data={moodTrend.length > 0 ? moodTrend : [{ day: '—', mood: 0 }]}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis dataKey="day" tick={{ fontSize: 11 }} />
                 <YAxis domain={[1, 5]} tick={{ fontSize: 11 }} />
@@ -121,36 +116,14 @@ export default function Ritmo() {
         </Card>
       </div>
 
-      {/* Team analytics for leaders */}
       {isLeader && (
         <>
           <h2 className="text-lg font-display font-semibold mt-6">Visão do time</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-xs text-muted-foreground font-medium">Capacidade utilizada</p>
-                <p className="text-2xl font-display font-bold">78%</p>
-                <Progress value={78} className="h-1.5 mt-2" />
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-xs text-muted-foreground font-medium">WIP médio</p>
-                <p className="text-2xl font-display font-bold">2.1</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-xs text-muted-foreground font-medium">Throughput</p>
-                <p className="text-2xl font-display font-bold">6/sem</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-xs text-muted-foreground font-medium">Índice de Fricção</p>
-                <p className="text-2xl font-display font-bold">0.34</p>
-              </CardContent>
-            </Card>
+            <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground font-medium">Capacidade utilizada</p><p className="text-2xl font-display font-bold">—</p><Progress value={0} className="h-1.5 mt-2" /></CardContent></Card>
+            <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground font-medium">WIP médio</p><p className="text-2xl font-display font-bold">—</p></CardContent></Card>
+            <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground font-medium">Throughput</p><p className="text-2xl font-display font-bold">—</p></CardContent></Card>
+            <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground font-medium">Índice de Fricção</p><p className="text-2xl font-display font-bold">—</p></CardContent></Card>
           </div>
         </>
       )}

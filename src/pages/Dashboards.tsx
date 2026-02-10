@@ -8,7 +8,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { mockTasks, mockSquads, mockHelpRequests, mockProjects, getUsersBySquad, getUserById } from '@/data/mock-data';
+import { useTasks, useSquads, useProjects, useProfiles, useHelpRequests } from '@/hooks/use-supabase-data';
+import { useAuth } from '@/contexts/AuthContext';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, LineChart, Line } from 'recharts';
 
 function MetricCard({ label, value, sub, icon: Icon, tooltip }: {
@@ -55,36 +56,42 @@ const cycleTimeData = [
 ];
 
 export default function Dashboards() {
+  const { data: tasks = [] } = useTasks();
+  const { data: squads = [] } = useSquads();
+  const { data: projects = [] } = useProjects();
+  const { data: profiles = [] } = useProfiles();
+  const { data: helpRequests = [] } = useHelpRequests();
+  const { profile: currentProfile } = useAuth();
+
   const [tab, setTab] = useState('squad');
   const [filterSquad, setFilterSquad] = useState('all');
   const [filterProject, setFilterProject] = useState('all');
   const [drillUser, setDrillUser] = useState<string | null>(null);
 
-  const filteredTasks = mockTasks.filter(t => {
+  const filteredTasks = tasks.filter((t: any) => {
     if (filterSquad !== 'all' && t.squad_id !== filterSquad) return false;
     if (filterProject !== 'all' && t.project_id !== filterProject) return false;
     return true;
   });
 
-  const completedTasks = filteredTasks.filter(t => t.status === 'DONE');
-  const blockedTasks = filteredTasks.filter(t => t.status === 'BLOCKED');
-  const openHelp = mockHelpRequests.filter(h => h.status !== 'RESOLVED');
+  const completedTasks = filteredTasks.filter((t: any) => t.status === 'DONE');
+  const blockedTasks = filteredTasks.filter((t: any) => t.status === 'BLOCKED');
+  const openHelp = helpRequests.filter((h: any) => h.status !== 'RESOLVED');
 
-  const squadMembers = filterSquad !== 'all'
-    ? getUsersBySquad(filterSquad).filter(u => u.role === 'COLLABORATOR')
-    : mockSquads.flatMap(sq => getUsersBySquad(sq.id).filter(u => u.role === 'COLLABORATOR'));
+  // All collaborator profiles
+  const squadMembers = profiles.filter((p: any) => {
+    if (filterSquad !== 'all') return p.squad_id === filterSquad;
+    return true;
+  });
 
-  // Drill-down user
-  const drillUserData = drillUser ? getUserById(drillUser) : null;
-  const drillUserTasks = drillUser ? filteredTasks.filter(t => t.owner_id === drillUser) : [];
+  const drillUserData = drillUser ? profiles.find((p: any) => p.id === drillUser) : null;
+  const drillUserTasks = drillUser ? filteredTasks.filter((t: any) => t.owner_id === drillUser) : [];
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-display font-bold">Dashboards</h1>
-        <p className="text-sm text-muted-foreground">
-          Aqui a gente mede entrega — e protege gente.
-        </p>
+        <p className="text-sm text-muted-foreground">Aqui a gente mede entrega — e protege gente.</p>
       </div>
 
       {/* Filters */}
@@ -93,14 +100,14 @@ export default function Dashboards() {
           <SelectTrigger className="h-8 w-[150px] text-xs"><SelectValue placeholder="Squad" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todos squads</SelectItem>
-            {mockSquads.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+            {squads.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={filterProject} onValueChange={setFilterProject}>
           <SelectTrigger className="h-8 w-[150px] text-xs"><SelectValue placeholder="Projeto" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todos projetos</SelectItem>
-            {mockProjects.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+            {projects.map((p: any) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
           </SelectContent>
         </Select>
       </div>
@@ -112,7 +119,6 @@ export default function Dashboards() {
         </TabsList>
 
         <TabsContent value="squad" className="mt-4 space-y-4">
-          {/* Drill-down: if user selected, show their tasks */}
           {drillUser && drillUserData ? (
             <div className="space-y-4">
               <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => setDrillUser(null)}>
@@ -120,9 +126,9 @@ export default function Dashboards() {
               </Button>
               <h3 className="text-lg font-display font-semibold">Tarefas — {drillUserData.name}</h3>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <MetricCard label="Concluídas" value={drillUserTasks.filter(t => t.status === 'DONE').length} icon={Target} />
-                <MetricCard label="Em andamento" value={drillUserTasks.filter(t => t.status === 'DOING').length} icon={Clock} />
-                <MetricCard label="Bloqueadas" value={drillUserTasks.filter(t => t.status === 'BLOCKED').length} icon={AlertTriangle} />
+                <MetricCard label="Concluídas" value={drillUserTasks.filter((t: any) => t.status === 'DONE').length} icon={Target} />
+                <MetricCard label="Em andamento" value={drillUserTasks.filter((t: any) => t.status === 'DOING').length} icon={Clock} />
+                <MetricCard label="Bloqueadas" value={drillUserTasks.filter((t: any) => t.status === 'BLOCKED').length} icon={AlertTriangle} />
                 <MetricCard label="Total" value={drillUserTasks.length} icon={BarChart3} />
               </div>
               <div className="rounded-lg border overflow-auto">
@@ -137,7 +143,7 @@ export default function Dashboards() {
                     </tr>
                   </thead>
                   <tbody>
-                    {drillUserTasks.map(task => (
+                    {drillUserTasks.map((task: any) => (
                       <tr key={task.id} className="border-b hover:bg-muted/30">
                         <td className="p-3 font-medium">{task.title}</td>
                         <td className="p-3"><Badge variant="secondary" className="text-[10px]">{task.status}</Badge></td>
@@ -154,31 +160,22 @@ export default function Dashboards() {
             </div>
           ) : (
             <>
-              {/* KPIs */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <MetricCard label="Tarefas Concluídas" value={completedTasks.length} icon={Target} tooltip="Total de tarefas com status DONE no período" />
-                <MetricCard label="Throughput" value="6/sem" sub="tarefas por semana" icon={TrendingUp} tooltip="Média de tarefas concluídas por semana" />
-                <MetricCard label="Cycle Time Médio" value="3.2d" sub="created → done" icon={Clock} tooltip="Tempo médio desde criação até conclusão" />
-                <MetricCard label="On-time Rate" value="75%" sub="no prazo" icon={BarChart3} tooltip="% de tarefas concluídas antes do prazo" />
+                <MetricCard label="Tarefas Concluídas" value={completedTasks.length} icon={Target} tooltip="Total de tarefas com status DONE" />
+                <MetricCard label="Throughput" value="—/sem" sub="tarefas por semana" icon={TrendingUp} tooltip="Média de tarefas concluídas por semana" />
+                <MetricCard label="Cycle Time Médio" value="—" sub="created → done" icon={Clock} tooltip="Tempo médio desde criação até conclusão" />
+                <MetricCard label="On-time Rate" value="—" sub="no prazo" icon={BarChart3} tooltip="% de tarefas concluídas antes do prazo" />
               </div>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <MetricCard label="Blocked Time" value="12%" icon={AlertTriangle} tooltip="% do tempo em que tarefas ficam bloqueadas" />
-                <MetricCard label="Focus Total" value="42h" sub="esta semana" icon={Clock} tooltip="Soma de minutos de foco de todos os membros" />
-                <MetricCard label="WIP Médio" value="2.1" icon={Users} tooltip="Média de tarefas em DOING por pessoa" />
-                <MetricCard
-                  label="Índice de Fricção"
-                  value="0.34"
-                  icon={AlertTriangle}
-                  tooltip="Score ponderado: interrupções (30%), urgentes (20%), blocked time (20%), reopen rate (15%), help requests (15%). Quanto menor, melhor."
-                />
+                <MetricCard label="Blocked" value={blockedTasks.length} icon={AlertTriangle} />
+                <MetricCard label="Focus Total" value="—" sub="esta semana" icon={Clock} />
+                <MetricCard label="WIP Médio" value="—" icon={Users} />
+                <MetricCard label="Help Requests" value={openHelp.length} icon={HelpCircle} />
               </div>
 
-              {/* Charts */}
               <div className="grid md:grid-cols-2 gap-4">
                 <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-display">Throughput semanal</CardTitle>
-                  </CardHeader>
+                  <CardHeader className="pb-2"><CardTitle className="text-sm font-display">Throughput semanal</CardTitle></CardHeader>
                   <CardContent>
                     <ResponsiveContainer width="100%" height={200}>
                       <BarChart data={throughputData}>
@@ -191,9 +188,7 @@ export default function Dashboards() {
                   </CardContent>
                 </Card>
                 <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-display">Cycle Time (dias)</CardTitle>
-                  </CardHeader>
+                  <CardHeader className="pb-2"><CardTitle className="text-sm font-display">Cycle Time (dias)</CardTitle></CardHeader>
                   <CardContent>
                     <ResponsiveContainer width="100%" height={200}>
                       <LineChart data={cycleTimeData}>
@@ -207,11 +202,10 @@ export default function Dashboards() {
                 </Card>
               </div>
 
-              {/* Squad Members Table with drill-down */}
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-display">
-                    Membros {filterSquad !== 'all' ? `— ${mockSquads.find(s => s.id === filterSquad)?.name}` : '— Todos os squads'}
+                    Membros {filterSquad !== 'all' ? `— ${squads.find((s: any) => s.id === filterSquad)?.name}` : '— Todos'}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -221,27 +215,21 @@ export default function Dashboards() {
                         <tr className="border-b bg-muted/50">
                           <th className="text-left p-3 font-medium text-muted-foreground">Membro</th>
                           <th className="text-left p-3 font-medium text-muted-foreground">Concluídas</th>
-                          <th className="text-left p-3 font-medium text-muted-foreground">Cycle Time</th>
-                          <th className="text-left p-3 font-medium text-muted-foreground">Foco (h)</th>
-                          <th className="text-left p-3 font-medium text-muted-foreground">Blocked</th>
+                          <th className="text-left p-3 font-medium text-muted-foreground">Em andamento</th>
+                          <th className="text-left p-3 font-medium text-muted-foreground">Bloqueadas</th>
                           <th className="text-left p-3 font-medium text-muted-foreground">Ajuda</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {squadMembers.map(user => (
-                          <tr
-                            key={user.id}
-                            className="border-b hover:bg-muted/30 cursor-pointer transition-colors"
-                            onClick={() => setDrillUser(user.id)}
-                          >
+                        {squadMembers.map((user: any) => (
+                          <tr key={user.id} className="border-b hover:bg-muted/30 cursor-pointer transition-colors" onClick={() => setDrillUser(user.id)}>
                             <td className="p-3 font-medium text-primary hover:underline">{user.name}</td>
-                            <td className="p-3">{filteredTasks.filter(t => t.owner_id === user.id && t.status === 'DONE').length}</td>
-                            <td className="p-3">2.8d</td>
-                            <td className="p-3">12.5</td>
-                            <td className="p-3">8%</td>
+                            <td className="p-3">{filteredTasks.filter((t: any) => t.owner_id === user.id && t.status === 'DONE').length}</td>
+                            <td className="p-3">{filteredTasks.filter((t: any) => t.owner_id === user.id && t.status === 'DOING').length}</td>
+                            <td className="p-3">{filteredTasks.filter((t: any) => t.owner_id === user.id && t.status === 'BLOCKED').length}</td>
                             <td className="p-3">
                               <Badge variant="secondary" className="text-[10px]">
-                                {openHelp.filter(h => h.requested_by_user_id === user.id).length} aberto
+                                {openHelp.filter((h: any) => h.requested_by_user_id === user.id).length} aberto
                               </Badge>
                             </td>
                           </tr>
@@ -252,22 +240,20 @@ export default function Dashboards() {
                 </CardContent>
               </Card>
 
-              {/* Help Requests Widget */}
               {openHelp.length > 0 && (
                 <Card>
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm font-display flex items-center gap-2">
-                      <HelpCircle className="h-4 w-4 text-accent" />
-                      Pedidos de Ajuda ({openHelp.length})
+                      <HelpCircle className="h-4 w-4 text-accent" /> Pedidos de Ajuda ({openHelp.length})
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-2">
-                    {openHelp.map(hr => {
-                      const requester = getUserById(hr.requested_by_user_id);
+                    {openHelp.map((hr: any) => {
+                      const requester = profiles.find((p: any) => p.id === hr.requested_by_user_id);
                       return (
                         <div key={hr.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
                           <div>
-                            <p className="text-sm font-medium">{requester?.name}</p>
+                            <p className="text-sm font-medium">{requester?.name || 'Usuário'}</p>
                             <p className="text-xs text-muted-foreground">{hr.reason_text}</p>
                           </div>
                           <Badge variant={hr.status === 'OPEN' ? 'destructive' : 'secondary'} className="text-[10px]">
@@ -284,54 +270,50 @@ export default function Dashboards() {
         </TabsContent>
 
         <TabsContent value="individual" className="mt-4 space-y-4">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <MetricCard label="Tarefas Concluídas" value={2} icon={Target} />
-            <MetricCard label="Cycle Time" value="2.8d" icon={Clock} />
-            <MetricCard label="On-time Rate" value="100%" icon={BarChart3} />
-            <MetricCard label="Focus" value="12.5h" sub="esta semana" icon={Clock} />
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <MetricCard label="Interrupções" value={3} icon={AlertTriangle} />
-            <MetricCard label="Blocked Time" value="8%" icon={AlertTriangle} />
-            <MetricCard label="Tarefas Ativas" value={2} icon={Users} />
-            <MetricCard label="Help Requests" value={1} sub="tempo médio: 4h" icon={HelpCircle} />
-          </div>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-display">Tarefas — Diego Colaborador</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="rounded-lg border overflow-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b bg-muted/50">
-                      <th className="text-left p-3 font-medium text-muted-foreground">Tarefa</th>
-                      <th className="text-left p-3 font-medium text-muted-foreground">Status</th>
-                      <th className="text-left p-3 font-medium text-muted-foreground">Prazo</th>
-                      <th className="text-left p-3 font-medium text-muted-foreground">Est. vs Real</th>
-                      <th className="text-left p-3 font-medium text-muted-foreground">Tempo</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {mockTasks.filter(t => t.owner_id === 'u4').map(task => (
-                      <tr key={task.id} className="border-b hover:bg-muted/30 cursor-pointer">
-                        <td className="p-3 font-medium">{task.title}</td>
-                        <td className="p-3"><Badge variant="secondary" className="text-[10px]">{task.status}</Badge></td>
-                        <td className="p-3 text-muted-foreground">
-                          {task.due_date ? new Date(task.due_date).toLocaleDateString('pt-BR') : '—'}
-                        </td>
-                        <td className="p-3 text-muted-foreground">
-                          {task.estimate_minutes ? `${Math.round(task.estimate_minutes / 60)}h` : '—'} / {task.actual_minutes ? `${Math.round(task.actual_minutes / 60)}h` : '—'}
-                        </td>
-                        <td className="p-3 text-muted-foreground">{Math.round(task.actual_minutes / 60)}h</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </CardContent>
-          </Card>
+          {(() => {
+            const myTasks = tasks.filter((t: any) => t.owner_id === currentProfile?.id);
+            return (
+              <>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <MetricCard label="Tarefas Concluídas" value={myTasks.filter((t: any) => t.status === 'DONE').length} icon={Target} />
+                  <MetricCard label="Em andamento" value={myTasks.filter((t: any) => t.status === 'DOING').length} icon={Clock} />
+                  <MetricCard label="Bloqueadas" value={myTasks.filter((t: any) => t.status === 'BLOCKED').length} icon={AlertTriangle} />
+                  <MetricCard label="Total" value={myTasks.length} icon={BarChart3} />
+                </div>
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-display">Minhas Tarefas</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="rounded-lg border overflow-auto">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="border-b bg-muted/50">
+                            <th className="text-left p-3 font-medium text-muted-foreground">Tarefa</th>
+                            <th className="text-left p-3 font-medium text-muted-foreground">Status</th>
+                            <th className="text-left p-3 font-medium text-muted-foreground">Prazo</th>
+                            <th className="text-left p-3 font-medium text-muted-foreground">Est. vs Real</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {myTasks.map((task: any) => (
+                            <tr key={task.id} className="border-b hover:bg-muted/30">
+                              <td className="p-3 font-medium">{task.title}</td>
+                              <td className="p-3"><Badge variant="secondary" className="text-[10px]">{task.status}</Badge></td>
+                              <td className="p-3 text-muted-foreground">{task.due_date ? new Date(task.due_date).toLocaleDateString('pt-BR') : '—'}</td>
+                              <td className="p-3 text-muted-foreground">
+                                {task.estimate_minutes ? `${Math.round(task.estimate_minutes / 60)}h` : '—'} / {task.actual_minutes ? `${Math.round(task.actual_minutes / 60)}h` : '—'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </CardContent>
+                </Card>
+              </>
+            );
+          })()}
         </TabsContent>
       </Tabs>
     </div>

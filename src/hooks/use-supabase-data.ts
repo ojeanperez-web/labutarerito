@@ -1,0 +1,418 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+
+// ─── Tasks ───
+export function useTasks() {
+  return useQuery({
+    queryKey: ['tasks'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('tasks')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useMyTasks() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['my-tasks', user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      // Get profile id for current user
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('user_id', user!.id)
+        .maybeSingle();
+      if (!profile) return [];
+      const { data, error } = await supabase
+        .from('tasks')
+        .select('*')
+        .or(`owner_id.eq.${profile.id},collaborator_ids.cs.{${profile.id}}`)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useUpdateTask() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...updates }: { id: string } & Record<string, any>) => {
+      const { data, error } = await supabase
+        .from('tasks')
+        .update({ ...updates, updated_at: new Date().toISOString() })
+        .eq('id', id)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['my-tasks'] });
+    },
+  });
+}
+
+export function useCreateTask() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (task: Record<string, any>) => {
+      const { data, error } = await supabase
+        .from('tasks')
+        .insert(task)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['my-tasks'] });
+    },
+  });
+}
+
+// ─── Projects ───
+export function useProjects() {
+  return useQuery({
+    queryKey: ['projects'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('projects').select('*').order('name');
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+// ─── Squads ───
+export function useSquads() {
+  return useQuery({
+    queryKey: ['squads'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('squads').select('*').order('name');
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+// ─── Profiles ───
+export function useProfiles() {
+  return useQuery({
+    queryKey: ['profiles'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('profiles').select('*');
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+// ─── Checklist Items ───
+export function useChecklistItems(taskId: string | undefined) {
+  return useQuery({
+    queryKey: ['checklist', taskId],
+    enabled: !!taskId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('task_checklist_items')
+        .select('*')
+        .eq('task_id', taskId!)
+        .order('created_at');
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useUpsertChecklistItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (item: { id?: string; task_id: string; text: string; is_done?: boolean }) => {
+      const { data, error } = await supabase
+        .from('task_checklist_items')
+        .upsert(item)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (_, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['checklist', vars.task_id] });
+    },
+  });
+}
+
+export function useDeleteChecklistItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, task_id }: { id: string; task_id: string }) => {
+      const { error } = await supabase.from('task_checklist_items').delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: (_, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['checklist', vars.task_id] });
+    },
+  });
+}
+
+// ─── Comments ───
+export function useTaskComments(taskId: string | undefined) {
+  return useQuery({
+    queryKey: ['comments', taskId],
+    enabled: !!taskId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('task_comments')
+        .select('*')
+        .eq('task_id', taskId!)
+        .order('created_at');
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useCreateComment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (comment: { task_id: string; text: string; user_id?: string }) => {
+      const { data, error } = await supabase
+        .from('task_comments')
+        .insert(comment)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (_, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['comments', vars.task_id] });
+    },
+  });
+}
+
+// ─── Status Events ───
+export function useTaskStatusEvents(taskId: string | undefined) {
+  return useQuery({
+    queryKey: ['status-events', taskId],
+    enabled: !!taskId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('task_status_events')
+        .select('*')
+        .eq('task_id', taskId!)
+        .order('changed_at');
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useCreateStatusEvent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (event: { task_id: string; from_status?: string | null; to_status: string; user_id?: string | null }) => {
+      const { data, error } = await supabase
+        .from('task_status_events')
+        .insert(event)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (_, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['status-events', vars.task_id] });
+    },
+  });
+}
+
+// ─── Focus Sessions ───
+export function useFocusSessions(taskId?: string) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['focus-sessions', user?.id, taskId],
+    enabled: !!user,
+    queryFn: async () => {
+      let query = supabase.from('focus_sessions').select('*').eq('user_id', user!.id);
+      if (taskId) query = query.eq('task_id', taskId);
+      const { data, error } = await query.order('start_at', { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+// ─── Checkins ───
+export function useCheckins() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['checkins', user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('daily_checkins')
+        .select('*')
+        .eq('user_id', user!.id)
+        .order('date', { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useCreateCheckin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (checkin: Record<string, any>) => {
+      const { data, error } = await supabase
+        .from('daily_checkins')
+        .insert(checkin)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['checkins'] });
+    },
+  });
+}
+
+// ─── Checkouts ───
+export function useCreateCheckout() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (checkout: Record<string, any>) => {
+      const { data, error } = await supabase
+        .from('daily_checkouts')
+        .insert(checkout)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['checkouts'] });
+    },
+  });
+}
+
+// ─── Help Requests ───
+export function useHelpRequests() {
+  return useQuery({
+    queryKey: ['help-requests'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('help_requests')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useCreateHelpRequest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (req: Record<string, any>) => {
+      const { data, error } = await supabase
+        .from('help_requests')
+        .insert(req)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['help-requests'] });
+    },
+  });
+}
+
+// ─── NR1 Reports ───
+export function useNR1Reports() {
+  return useQuery({
+    queryKey: ['nr1-reports'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('nr1_reports')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useCreateNR1Report() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (report: Record<string, any>) => {
+      const { data, error } = await supabase
+        .from('nr1_reports')
+        .insert(report)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['nr1-reports'] });
+    },
+  });
+}
+
+// ─── NR1 Actions ───
+export function useNR1Actions() {
+  return useQuery({
+    queryKey: ['nr1-actions'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('nr1_actions')
+        .select('*')
+        .order('due_date');
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+// ─── Notifications ───
+export function useNotifications() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['notifications', user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('notifications')
+        .select('*')
+        .eq('user_id', user!.id)
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+// ─── Squad Members (for user lookups) ───
+export function useSquadMembers() {
+  return useQuery({
+    queryKey: ['squad-members'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('squad_members').select('*');
+      if (error) throw error;
+      return data;
+    },
+  });
+}
