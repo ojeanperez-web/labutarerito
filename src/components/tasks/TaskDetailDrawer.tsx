@@ -120,16 +120,46 @@ export function TaskDetailDrawer({ task, open, onOpenChange }: Props) {
             <Badge variant="secondary" className="text-[10px] shrink-0">{statusLabels[task.status]}</Badge>
           </div>
 
-          <div className="flex flex-wrap gap-2 text-[11px] text-muted-foreground">
-            <span className="flex items-center gap-1"><User className="h-3 w-3" />{owner?.name}</span>
-            <span>•</span>
-            <span className={`font-semibold text-[hsl(var(--priority-${task.priority}))]`}>{priorityLabels[task.priority]}</span>
-            {task.due_date && (
-              <>
-                <span>•</span>
-                <span className="flex items-center gap-1"><Calendar className="h-3 w-3" />{new Date(task.due_date).toLocaleDateString('pt-BR')}</span>
-              </>
-            )}
+          {/* Key info: who requested, owner, deadline, what to do */}
+          <div className="grid grid-cols-2 gap-2 text-[11px]">
+            <div className="flex items-center gap-1.5 bg-muted/50 rounded-md px-2 py-1.5">
+              <User className="h-3 w-3 text-muted-foreground shrink-0" />
+              <div>
+                <span className="text-muted-foreground">Solicitado por</span>
+                <p className="font-medium text-foreground">{creator?.name || '—'}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 bg-muted/50 rounded-md px-2 py-1.5">
+              <User className="h-3 w-3 text-primary shrink-0" />
+              <div>
+                <span className="text-muted-foreground">Responsável</span>
+                <p className="font-medium text-foreground">{owner?.name || '—'}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 bg-muted/50 rounded-md px-2 py-1.5">
+              <Calendar className="h-3 w-3 text-muted-foreground shrink-0" />
+              <div>
+                <span className="text-muted-foreground">Prazo</span>
+                <p className="font-medium text-foreground">
+                  {task.due_date ? new Date(task.due_date).toLocaleDateString('pt-BR') : 'Sem prazo'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 bg-muted/50 rounded-md px-2 py-1.5">
+              <span className={`text-xs font-semibold text-[hsl(var(--priority-${task.priority}))]`}>
+                {task.priority === 'critical' ? '🔴' : task.priority === 'high' ? '●' : task.priority === 'medium' ? '◑' : '○'}
+              </span>
+              <div>
+                <span className="text-muted-foreground">Prioridade</span>
+                <p className="font-medium text-foreground">{priorityLabels[task.priority]}</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Description / what to do */}
+          <div className="bg-primary/5 border border-primary/10 rounded-lg p-3">
+            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide mb-1">O que fazer</p>
+            <p className="text-sm leading-relaxed">{task.description || 'Sem descrição.'}</p>
           </div>
         </SheetHeader>
 

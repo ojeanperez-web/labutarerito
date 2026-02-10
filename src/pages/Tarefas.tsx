@@ -8,6 +8,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { mockTasks as initialTasks, getUserById, getProjectById } from '@/data/mock-data';
 import { toast } from '@/hooks/use-toast';
 import { TaskDetailDrawer } from '@/components/tasks/TaskDetailDrawer';
+import { NewTaskModal } from '@/components/tasks/NewTaskModal';
 import type { Task, TaskStatus } from '@/types';
 
 const statusColumns: { status: TaskStatus; label: string; color: string }[] = [
@@ -73,10 +74,15 @@ export default function Tarefas() {
   const [tasks, setTasks] = useState<Task[]>([...initialTasks]);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [newTaskOpen, setNewTaskOpen] = useState(false);
 
   const openTask = (task: Task) => {
     setSelectedTask(task);
     setDrawerOpen(true);
+  };
+
+  const handleTaskCreated = (task: Task) => {
+    setTasks(prev => [...prev, task]);
   };
 
   const handleDragEnd = (result: DropResult) => {
@@ -142,7 +148,7 @@ export default function Tarefas() {
               </TabsTrigger>
             </TabsList>
           </Tabs>
-          <Button size="sm" className="gap-1">
+          <Button size="sm" className="gap-1" onClick={() => setNewTaskOpen(true)}>
             <Plus className="h-3 w-3" /> Nova Tarefa
           </Button>
         </div>
@@ -247,6 +253,7 @@ export default function Tarefas() {
         </Card>
       )}
       <TaskDetailDrawer task={selectedTask} open={drawerOpen} onOpenChange={setDrawerOpen} />
+      <NewTaskModal open={newTaskOpen} onOpenChange={setNewTaskOpen} onTaskCreated={handleTaskCreated} />
     </div>
   );
 }
