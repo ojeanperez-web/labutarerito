@@ -5,12 +5,13 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Slider } from '@/components/ui/slider';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Plus, Building2, MapPin, Calendar, Users, Search, Filter, Loader2 } from 'lucide-react';
-import { useProjects, useCreateProject } from '@/hooks/use-supabase-data';
+import { Plus, Building2, MapPin, Calendar, Users, Search, Filter, Loader2, Pencil } from 'lucide-react';
+import { useProjects, useCreateProject, useUpdateProject } from '@/hooks/use-supabase-data';
 import { useToast } from '@/hooks/use-toast';
 import type { ProjectStatus } from '@/types';
 
@@ -28,11 +29,13 @@ function formatCurrency(value: number) {
 export default function Obras() {
   const { data: projects, isLoading } = useProjects();
   const createProject = useCreateProject();
+  const updateProject = useUpdateProject();
   const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [selectedProject, setSelectedProject] = useState<any>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   // Form state
   const [form, setForm] = useState({ name: '', address: '', client_name: '', start_date: '', end_date: '', budget: '', description: '' });
@@ -148,20 +151,77 @@ export default function Obras() {
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map(p => {
             const sc = statusConfig[p.status];
+            const isEditing = editingId === p.id;
+
+            const handleStatusChange = async (newStatus: string) => {
+              try {
+                await updateProject.mutateAsync({ id: p.id, status: newStatus });
+                toast({ title: `Status atualizado para ${statusConfig[newStatus as ProjectStatus]?.label}` });
+              } catch (e: any) {
+                toast({ title: 'Erro', description: e.message, variant: 'destructive' });
+              }
+            };
+
+            const handleProgressChange = async (val: number[]) => {
+              try {
+                await updateProject.mutateAsync({ id: p.id, progress_percent: val[0] });
+              } catch {}
+            };
+
             return (
-              <Card key={p.id} className="cursor-pointer transition-shadow hover:shadow-md" onClick={() => setSelectedProject(p)}>
+              <Card key={p.id} className="transition-shadow hover:shadow-md">
                 <CardContent className="flex flex-col gap-3 p-5">
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-display text-sm font-semibold leading-tight">{p.name}</h3>
-                    <Badge variant={sc.variant} className="shrink-0 text-[10px]">{sc.label}</Badge>
+                    <h3
+                      className="font-display text-sm font-semibold leading-tight cursor-pointer hover:text-primary"
+                      onClick={() => setSelectedProject(p)}
+                    >
+                      {p.name}
+                    </h3>
+                    <div className="flex items-center gap-1.5">
+                      <Select value={p.status} onValueChange={handleStatusChange}>
+                        <SelectTrigger className="h-6 w-auto gap-1 border-0 p-0 shadow-none">
+                          <Badge variant={sc.variant} className="shrink-0 text-[10px] cursor-pointer">{sc.label}</Badge>
+                        </SelectTrigger>
+                        <SelectContent className="bg-popover z-50">
+                          {Object.entries(statusConfig).map(([k, v]) => (
+                            <SelectItem key={k} value={k}>{v.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
                   {p.address && <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{p.address}</div>}
                   {p.client_name && <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Users className="h-3 w-3" />{p.client_name}</div>}
                   {(p.start_date || p.end_date) && <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Calendar className="h-3 w-3" />{p.start_date || '?'} → {p.end_date || '?'}</div>}
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-xs"><span>Progresso</span><span className="font-medium">{p.progress_percent}%</span></div>
-                    <Progress value={p.progress_percent} className="h-2" />
+
+                  {/* Editable progress */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span>Progresso</span>
+                      <div className="flex items-center gap-1">
+                        <span className="font-medium">{p.progress_percent}%</span>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); setEditingId(isEditing ? null : p.id); }}
+                          className="text-muted-foreground hover:text-primary"
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                    {isEditing ? (
+                      <Slider
+                        defaultValue={[p.progress_percent]}
+                        max={100}
+                        step={5}
+                        onValueCommit={handleProgressChange}
+                        className="py-1"
+                      />
+                    ) : (
+                      <Progress value={p.progress_percent} className="h-2" />
+                    )}
                   </div>
+
                   {p.budget > 0 && <div className="text-xs text-muted-foreground">Orçamento: <span className="font-medium text-foreground">{formatCurrency(p.budget)}</span></div>}
                 </CardContent>
               </Card>
