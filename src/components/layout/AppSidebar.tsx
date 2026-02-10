@@ -1,0 +1,121 @@
+import {
+  Calendar, CheckSquare, LayoutDashboard, Activity, Shield, Settings, Sun, Moon, ChevronUp
+} from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
+import {
+  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent,
+  SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarSeparator,
+} from '@/components/ui/sidebar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import type { AppRole } from '@/types';
+
+const navItems = [
+  { label: 'Meu Dia', icon: Sun, path: '/', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'COLLABORATOR', 'HR_SST'] },
+  { label: 'Tarefas', icon: CheckSquare, path: '/tarefas', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'COLLABORATOR'] },
+  { label: 'Dashboards', icon: LayoutDashboard, path: '/dashboards', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'HR_SST'] },
+  { label: 'Ritmo', icon: Activity, path: '/ritmo', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'COLLABORATOR'] },
+  { label: 'NR-1', icon: Shield, path: '/nr1', roles: ['DIRECTOR', 'MANAGER', 'HR_SST', 'COLLABORATOR'] },
+  { label: 'Configurações', icon: Settings, path: '/configuracoes', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'COLLABORATOR', 'HR_SST'] },
+];
+
+const roleLabels: Record<AppRole, string> = {
+  DIRECTOR: 'Diretor(a)',
+  MANAGER: 'Gerente',
+  COORDINATOR: 'Coordenador(a)',
+  COLLABORATOR: 'Colaborador(a)',
+  HR_SST: 'RH / SST',
+};
+
+export default function AppSidebar() {
+  const { currentUser, switchRole } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const visibleItems = navItems.filter(item =>
+    item.roles.includes(currentUser.role)
+  );
+
+  const initials = currentUser.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+
+  return (
+    <Sidebar>
+      <SidebarHeader className="p-4">
+        <div className="flex items-center gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
+            <span className="text-sm font-bold text-primary-foreground">R</span>
+          </div>
+          <div>
+            <h2 className="text-sm font-display font-bold text-sidebar-foreground">Rito Flow</h2>
+            <p className="text-[10px] text-muted-foreground leading-tight">Clareza para entregar.</p>
+          </div>
+        </div>
+      </SidebarHeader>
+
+      <SidebarSeparator />
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {visibleItems.map(item => (
+                <SidebarMenuItem key={item.path}>
+                  <SidebarMenuButton
+                    isActive={location.pathname === item.path}
+                    onClick={() => navigate(item.path)}
+                    tooltip={item.label}
+                  >
+                    <item.icon className="h-4 w-4" />
+                    <span>{item.label}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <SidebarMenuButton size="lg" className="w-full">
+                  <Avatar className="h-7 w-7">
+                    <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                      {initials}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex flex-col items-start flex-1 min-w-0">
+                    <span className="text-sm font-medium truncate w-full">{currentUser.name}</span>
+                    <span className="text-[10px] text-muted-foreground">{roleLabels[currentUser.role]}</span>
+                  </div>
+                  <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                </SidebarMenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="start" className="w-56">
+                <DropdownMenuLabel className="text-xs text-muted-foreground">
+                  Trocar visão (demo)
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {(Object.keys(roleLabels) as AppRole[]).map(role => (
+                  <DropdownMenuItem
+                    key={role}
+                    onClick={() => switchRole(role)}
+                    className={currentUser.role === role ? 'bg-accent' : ''}
+                  >
+                    {roleLabels[role]}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+    </Sidebar>
+  );
+}
