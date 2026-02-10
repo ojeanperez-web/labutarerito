@@ -6,10 +6,15 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { useAuth } from '@/contexts/AuthContext';
 import { getTasksByUser } from '@/data/mock-data';
+import CheckinModal from '@/components/wellbeing/CheckinModal';
+import CheckoutModal from '@/components/wellbeing/CheckoutModal';
+import { toast } from '@/hooks/use-toast';
 
 export default function MeuDia() {
   const { currentUser } = useAuth();
   const [ritoOpen, setRitoOpen] = useState(false);
+  const [checkinOpen, setCheckinOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [focusActive, setFocusActive] = useState(false);
   const [focusMinutes, setFocusMinutes] = useState(25);
   const [elapsed, setElapsed] = useState(0);
@@ -51,7 +56,7 @@ export default function MeuDia() {
       <div className="flex gap-3 flex-wrap">
         {!ritoOpen ? (
           <Button
-            onClick={() => setRitoOpen(true)}
+            onClick={() => setCheckinOpen(true)}
             className="gap-2 bg-primary hover:bg-primary/90"
           >
             <Sun className="h-4 w-4" />
@@ -59,7 +64,7 @@ export default function MeuDia() {
           </Button>
         ) : (
           <Button
-            onClick={() => setRitoOpen(false)}
+            onClick={() => setCheckoutOpen(true)}
             variant="outline"
             className="gap-2"
           >
@@ -68,6 +73,26 @@ export default function MeuDia() {
           </Button>
         )}
       </div>
+
+      <CheckinModal
+        open={checkinOpen}
+        onOpenChange={setCheckinOpen}
+        onSubmit={(data) => {
+          setRitoOpen(true);
+          setCheckinOpen(false);
+          toast({ title: 'Rito aberto! ☀️', description: `Meta do dia: ${data.honorGoal || 'Fazer o meu melhor'}` });
+        }}
+      />
+
+      <CheckoutModal
+        open={checkoutOpen}
+        onOpenChange={setCheckoutOpen}
+        onSubmit={(data) => {
+          setRitoOpen(false);
+          setCheckoutOpen(false);
+          toast({ title: 'Rito encerrado 🌙', description: 'Descanse bem. Até amanhã!' });
+        }}
+      />
 
       <div className="grid gap-4 md:grid-cols-2">
         {/* Top 3 Priorities */}
