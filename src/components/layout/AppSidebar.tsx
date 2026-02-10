@@ -1,5 +1,5 @@
 import {
-  Calendar, CheckSquare, LayoutDashboard, Activity, Shield, Settings, Sun, Moon, ChevronUp
+  Calendar, CheckSquare, LayoutDashboard, Activity, Shield, Settings, Sun, Moon, ChevronUp, LogOut
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -32,15 +32,23 @@ const roleLabels: Record<AppRole, string> = {
 };
 
 export default function AppSidebar() {
-  const { currentUser, switchRole } = useAuth();
+  const { profile, role, signOut } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
+  const userRole = role || 'COLLABORATOR';
+  const userName = profile?.name || 'Usuário';
+
   const visibleItems = navItems.filter(item =>
-    item.roles.includes(currentUser.role)
+    item.roles.includes(userRole)
   );
 
-  const initials = currentUser.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+  const initials = userName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate('/auth');
+  };
 
   return (
     <Sidebar>
@@ -91,26 +99,21 @@ export default function AppSidebar() {
                     </AvatarFallback>
                   </Avatar>
                   <div className="flex flex-col items-start flex-1 min-w-0">
-                    <span className="text-sm font-medium truncate w-full">{currentUser.name}</span>
-                    <span className="text-[10px] text-muted-foreground">{roleLabels[currentUser.role]}</span>
+                    <span className="text-sm font-medium truncate w-full">{userName}</span>
+                    <span className="text-[10px] text-muted-foreground">{roleLabels[userRole]}</span>
                   </div>
                   <ChevronUp className="h-4 w-4 text-muted-foreground" />
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="start" className="w-56">
                 <DropdownMenuLabel className="text-xs text-muted-foreground">
-                  Trocar visão (demo)
+                  {profile?.email}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {(Object.keys(roleLabels) as AppRole[]).map(role => (
-                  <DropdownMenuItem
-                    key={role}
-                    onClick={() => switchRole(role)}
-                    className={currentUser.role === role ? 'bg-accent' : ''}
-                  >
-                    {roleLabels[role]}
-                  </DropdownMenuItem>
-                ))}
+                <DropdownMenuItem onClick={handleSignOut} className="text-destructive gap-2">
+                  <LogOut className="h-3.5 w-3.5" />
+                  Sair
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </SidebarMenuItem>

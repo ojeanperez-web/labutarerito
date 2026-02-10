@@ -22,8 +22,8 @@ const moodTrend = [
 ];
 
 export default function Ritmo() {
-  const { currentUser } = useAuth();
-  const isLeader = ['DIRECTOR', 'MANAGER', 'COORDINATOR'].includes(currentUser.role);
+  const { role } = useAuth();
+  const isLeader = ['DIRECTOR', 'MANAGER', 'COORDINATOR'].includes(role || '');
 
   const totalFocusWeek = focusByDay.reduce((s, d) => s + d.minutes, 0);
   const streak = 5; // mock

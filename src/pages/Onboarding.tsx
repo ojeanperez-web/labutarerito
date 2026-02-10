@@ -152,7 +152,7 @@ function CollaboratorStep() {
 }
 
 export default function Onboarding() {
-  const { currentUser } = useAuth();
+  const { role } = useAuth();
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(0);
 
@@ -167,7 +167,7 @@ export default function Onboarding() {
   const steps: Step[] = [
     { id: 'manifesto', title: 'Manifesto', component: <ManifestoStep /> },
     { id: 'privacy', title: 'Privacidade', component: <PrivacyStep /> },
-    roleStep[currentUser.role],
+    roleStep[role || 'COLLABORATOR'],
   ];
 
   const progress = ((currentStep + 1) / steps.length) * 100;
