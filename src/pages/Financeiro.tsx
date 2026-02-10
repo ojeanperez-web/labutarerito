@@ -8,8 +8,11 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { DollarSign, TrendingUp, TrendingDown, Plus, Filter } from 'lucide-react';
+import { TrendingUp, TrendingDown, Plus, Filter, Loader2 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { useProjects, useMeasurements, useCreateMeasurement } from '@/hooks/use-supabase-data';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/hooks/use-toast';
 import type { MeasurementStatus } from '@/types';
 
 const measurementStatusConfig: Record<MeasurementStatus, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
@@ -19,46 +22,69 @@ const measurementStatusConfig: Record<MeasurementStatus, { label: string; varian
   PAID: { label: 'Paga', variant: 'secondary' },
 };
 
-interface MockMeasurement {
-  id: string;
-  project: string;
-  period: string;
-  value: number;
-  status: MeasurementStatus;
-  items: string;
-}
-
-const mockMeasurements: MockMeasurement[] = [
-  { id: '1', project: 'Residencial Aurora', period: 'Jan/2026', value: 850000, status: 'PAID', items: 'Fundação, Estrutura Térreo' },
-  { id: '2', project: 'Residencial Aurora', period: 'Fev/2026', value: 720000, status: 'APPROVED', items: 'Estrutura 1° e 2° Pavimento' },
-  { id: '3', project: 'Condomínio Vila Verde', period: 'Jan/2026', value: 430000, status: 'SUBMITTED', items: 'Alvenaria Bloco A' },
-  { id: '4', project: 'Condomínio Vila Verde', period: 'Fev/2026', value: 510000, status: 'PENDING', items: 'Instalações Hidráulicas' },
-  { id: '5', project: 'Galpão Industrial GI-3', period: 'Dez/2025', value: 280000, status: 'PAID', items: 'Terraplanagem' },
-];
-
-const chartData = [
-  { name: 'Res. Aurora', orcado: 3200000, realizado: 2870000 },
-  { name: 'Vila Verde', orcado: 1800000, realizado: 940000 },
-  { name: 'Galpão GI-3', orcado: 1500000, realizado: 280000 },
-];
-
 function fmt(v: number) {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v);
 }
 
-const totalBudget = 46600000;
-const totalRealized = 4090000;
-const totalBalance = totalBudget - totalRealized;
-const margin = ((totalBalance / totalBudget) * 100).toFixed(1);
-
 export default function Financeiro() {
+  const { profile } = useAuth();
+  const { data: projects } = useProjects();
+  const { data: measurements, isLoading } = useMeasurements();
+  const createMeasurement = useCreateMeasurement();
+  const { toast } = useToast();
+
   const [projectFilter, setProjectFilter] = useState('all');
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [form, setForm] = useState({ project_id: '', period: '', value: '', items: '' });
+
+  const allProjects = (projects as any[] || []);
+  const projectNames: Record<string, string> = {};
+  allProjects.forEach(p => { projectNames[p.id] = p.name; });
+
+  const allMeasurements = (measurements as any[] || []).map(m => ({
+    ...m,
+    projectName: m.projects?.name || projectNames[m.project_id] || '—',
+  }));
 
   const filtered = projectFilter === 'all'
-    ? mockMeasurements
-    : mockMeasurements.filter(m => m.project === projectFilter);
+    ? allMeasurements
+    : allMeasurements.filter(m => m.project_id === projectFilter);
 
-  const projects = [...new Set(mockMeasurements.map(m => m.project))];
+  const totalBudget = allProjects.reduce((s: number, p: any) => s + Number(p.budget || 0), 0);
+  const totalRealized = allMeasurements
+    .filter(m => m.status === 'APPROVED' || m.status === 'PAID')
+    .reduce((s: number, m: any) => s + Number(m.value || 0), 0);
+  const totalBalance = totalBudget - totalRealized;
+  const margin = totalBudget > 0 ? ((totalBalance / totalBudget) * 100).toFixed(1) : '0.0';
+
+  // Chart: budget vs realized per project
+  const chartData = allProjects
+    .filter((p: any) => Number(p.budget || 0) > 0)
+    .slice(0, 6)
+    .map((p: any) => {
+      const realized = allMeasurements
+        .filter(m => m.project_id === p.id && (m.status === 'APPROVED' || m.status === 'PAID'))
+        .reduce((s: number, m: any) => s + Number(m.value || 0), 0);
+      return { name: p.name?.substring(0, 15) || '—', orcado: Number(p.budget || 0), realizado: realized };
+    });
+
+  const handleCreate = async () => {
+    if (!form.project_id || !form.period) return;
+    try {
+      await createMeasurement.mutateAsync({
+        project_id: form.project_id,
+        period: form.period,
+        value: Number(form.value) || 0,
+        items: form.items,
+        created_by: profile?.id || null,
+      });
+      toast({ title: 'Medição registrada!' });
+      setForm({ project_id: '', period: '', value: '', items: '' });
+      setDialogOpen(false);
+    } catch (e: any) {
+      toast({ title: 'Erro', description: e.message, variant: 'destructive' });
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -67,7 +93,7 @@ export default function Financeiro() {
           <h1 className="font-display text-2xl font-bold">Financeiro</h1>
           <p className="text-sm text-muted-foreground">Medições, orçamento e controle financeiro por obra</p>
         </div>
-        <Dialog>
+        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
             <Button className="gap-2"><Plus className="h-4 w-4" /> Nova Medição</Button>
           </DialogTrigger>
@@ -75,14 +101,18 @@ export default function Financeiro() {
             <DialogHeader><DialogTitle>Registrar Medição</DialogTitle></DialogHeader>
             <div className="space-y-4 pt-2">
               <div><Label>Obra</Label>
-                <Select><SelectTrigger><SelectValue placeholder="Selecione a obra" /></SelectTrigger>
-                  <SelectContent>{projects.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
+                <Select value={form.project_id} onValueChange={v => setForm(f => ({ ...f, project_id: v }))}>
+                  <SelectTrigger><SelectValue placeholder="Selecione a obra" /></SelectTrigger>
+                  <SelectContent>{allProjects.map((p: any) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
-              <div><Label>Período</Label><Input placeholder="Ex: Mar/2026" /></div>
-              <div><Label>Valor (R$)</Label><Input type="number" placeholder="0" /></div>
-              <div><Label>Etapas medidas</Label><Textarea placeholder="Descreva as etapas..." rows={3} /></div>
-              <Button className="w-full">Registrar</Button>
+              <div><Label>Período</Label><Input placeholder="Ex: Mar/2026" value={form.period} onChange={e => setForm(f => ({ ...f, period: e.target.value }))} /></div>
+              <div><Label>Valor (R$)</Label><Input type="number" placeholder="0" value={form.value} onChange={e => setForm(f => ({ ...f, value: e.target.value }))} /></div>
+              <div><Label>Etapas medidas</Label><Textarea placeholder="Descreva as etapas..." rows={3} value={form.items} onChange={e => setForm(f => ({ ...f, items: e.target.value }))} /></div>
+              <Button className="w-full" onClick={handleCreate} disabled={createMeasurement.isPending}>
+                {createMeasurement.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Registrar
+              </Button>
             </div>
           </DialogContent>
         </Dialog>
@@ -97,22 +127,24 @@ export default function Financeiro() {
       </div>
 
       {/* Gráfico */}
-      <Card>
-        <CardHeader><CardTitle className="text-base">Orçado vs. Realizado</CardTitle></CardHeader>
-        <CardContent>
-          <ResponsiveContainer width="100%" height={280}>
-            <BarChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-              <YAxis tick={{ fontSize: 11 }} tickFormatter={v => `${(v / 1e6).toFixed(1)}M`} />
-              <Tooltip formatter={(v: number) => fmt(v)} />
-              <Legend />
-              <Bar dataKey="orcado" name="Orçado" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="realizado" name="Realizado" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </CardContent>
-      </Card>
+      {chartData.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">Orçado vs. Realizado</CardTitle></CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={280}>
+              <BarChart data={chartData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+                <YAxis tick={{ fontSize: 11 }} tickFormatter={v => `${(v / 1e6).toFixed(1)}M`} />
+                <Tooltip formatter={(v: number) => fmt(v)} />
+                <Legend />
+                <Bar dataKey="orcado" name="Orçado" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="realizado" name="Realizado" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Tabela de medições */}
       <Card>
@@ -122,36 +154,42 @@ export default function Financeiro() {
             <SelectTrigger className="w-52"><Filter className="mr-2 h-3 w-3" /><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todas as obras</SelectItem>
-              {projects.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+              {allProjects.map((p: any) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
             </SelectContent>
           </Select>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Obra</TableHead>
-                <TableHead>Período</TableHead>
-                <TableHead>Etapas</TableHead>
-                <TableHead className="text-right">Valor</TableHead>
-                <TableHead>Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map(m => {
-                const sc = measurementStatusConfig[m.status];
-                return (
-                  <TableRow key={m.id}>
-                    <TableCell className="font-medium text-sm">{m.project}</TableCell>
-                    <TableCell className="text-sm">{m.period}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground max-w-[200px] truncate">{m.items}</TableCell>
-                    <TableCell className="text-right text-sm font-medium">{fmt(m.value)}</TableCell>
-                    <TableCell><Badge variant={sc.variant} className="text-[10px]">{sc.label}</Badge></TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+          {isLoading ? (
+            <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+          ) : filtered.length === 0 ? (
+            <p className="text-center text-sm text-muted-foreground py-8">Nenhuma medição registrada.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Obra</TableHead>
+                  <TableHead>Período</TableHead>
+                  <TableHead>Etapas</TableHead>
+                  <TableHead className="text-right">Valor</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filtered.map((m: any) => {
+                  const sc = measurementStatusConfig[(m.status as MeasurementStatus) || 'PENDING'];
+                  return (
+                    <TableRow key={m.id}>
+                      <TableCell className="font-medium text-sm">{m.projectName}</TableCell>
+                      <TableCell className="text-sm">{m.period}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground max-w-[200px] truncate">{m.items}</TableCell>
+                      <TableCell className="text-right text-sm font-medium">{fmt(Number(m.value))}</TableCell>
+                      <TableCell><Badge variant={sc.variant} className="text-[10px]">{sc.label}</Badge></TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
     </div>

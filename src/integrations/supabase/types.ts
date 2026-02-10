@@ -240,6 +240,60 @@ export type Database = {
           },
         ]
       }
+      measurements: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          items: string
+          org_id: string
+          period: string
+          project_id: string
+          status: Database["public"]["Enums"]["measurement_status"]
+          updated_at: string
+          value: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          items?: string
+          org_id?: string
+          period?: string
+          project_id: string
+          status?: Database["public"]["Enums"]["measurement_status"]
+          updated_at?: string
+          value?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          items?: string
+          org_id?: string
+          period?: string
+          project_id?: string
+          status?: Database["public"]["Enums"]["measurement_status"]
+          updated_at?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "measurements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "measurements_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           body: string | null
@@ -423,33 +477,64 @@ export type Database = {
       }
       projects: {
         Row: {
+          address: string | null
+          budget: number | null
+          client_name: string | null
           created_at: string
           description: string | null
+          end_date: string | null
           id: string
           name: string
           org_id: string
+          progress_percent: number | null
+          responsible_id: string | null
           squad_id: string | null
+          start_date: string | null
+          status: Database["public"]["Enums"]["project_status"]
           updated_at: string
         }
         Insert: {
+          address?: string | null
+          budget?: number | null
+          client_name?: string | null
           created_at?: string
           description?: string | null
+          end_date?: string | null
           id?: string
           name: string
           org_id?: string
+          progress_percent?: number | null
+          responsible_id?: string | null
           squad_id?: string | null
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["project_status"]
           updated_at?: string
         }
         Update: {
+          address?: string | null
+          budget?: number | null
+          client_name?: string | null
           created_at?: string
           description?: string | null
+          end_date?: string | null
           id?: string
           name?: string
           org_id?: string
+          progress_percent?: number | null
+          responsible_id?: string | null
           squad_id?: string | null
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["project_status"]
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "projects_responsible_id_fkey"
+            columns: ["responsible_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "projects_squad_id_fkey"
             columns: ["squad_id"]
@@ -865,6 +950,50 @@ export type Database = {
           },
         ]
       }
+      timesheet_entries: {
+        Row: {
+          activity_description: string
+          created_at: string
+          date: string
+          hours: number
+          id: string
+          org_id: string
+          project_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          activity_description?: string
+          created_at?: string
+          date?: string
+          hours?: number
+          id?: string
+          org_id?: string
+          project_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          activity_description?: string
+          created_at?: string
+          date?: string
+          hours?: number
+          id?: string
+          org_id?: string
+          project_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "timesheet_entries_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           id: string
@@ -922,10 +1051,12 @@ export type Database = {
         | "not_in_task"
         | "help_request"
         | "dismiss"
+      measurement_status: "PENDING" | "SUBMITTED" | "APPROVED" | "PAID"
       nr1_category: "psychosocial" | "ergonomic" | "safety" | "other"
       nr1_frequency: "once" | "recurring"
       nr1_severity: "low" | "medium" | "high" | "critical"
       nr1_status: "NEW" | "TRIAGED" | "IN_ACTION" | "CLOSED"
+      project_status: "PLANNING" | "IN_PROGRESS" | "COMPLETED" | "ON_HOLD"
       reminder_type: "water" | "stand_up" | "stretch" | "eyes_rest" | "breathe"
       task_priority: "low" | "medium" | "high" | "critical"
       task_status: "BACKLOG" | "TODO" | "DOING" | "BLOCKED" | "DONE"
@@ -1080,10 +1211,12 @@ export const Constants = {
         "help_request",
         "dismiss",
       ],
+      measurement_status: ["PENDING", "SUBMITTED", "APPROVED", "PAID"],
       nr1_category: ["psychosocial", "ergonomic", "safety", "other"],
       nr1_frequency: ["once", "recurring"],
       nr1_severity: ["low", "medium", "high", "critical"],
       nr1_status: ["NEW", "TRIAGED", "IN_ACTION", "CLOSED"],
+      project_status: ["PLANNING", "IN_PROGRESS", "COMPLETED", "ON_HOLD"],
       reminder_type: ["water", "stand_up", "stretch", "eyes_rest", "breathe"],
       task_priority: ["low", "medium", "high", "critical"],
       task_status: ["BACKLOG", "TODO", "DOING", "BLOCKED", "DONE"],
