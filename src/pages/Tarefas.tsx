@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { LayoutGrid, List, GanttChart, Plus, Filter, X } from 'lucide-react';
+import { LayoutGrid, List, GanttChart, Plus, Filter, X, AlertTriangle } from 'lucide-react';
 import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-pangea/dnd';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -11,9 +11,11 @@ import {
 import { mockTasks as initialTasks, getUserById, getProjectById, mockProjects, mockUsers } from '@/data/mock-data';
 import { toast } from '@/hooks/use-toast';
 import { TaskDetailDrawer } from '@/components/tasks/TaskDetailDrawer';
-import { NewTaskModal } from '@/components/tasks/NewTaskModal';
+import { NewTaskModal, type TaskTemplateData } from '@/components/tasks/NewTaskModal';
 import { TaskTimeline } from '@/components/tasks/TaskTimeline';
-import type { Task, TaskStatus, TaskPriority } from '@/types';
+import { TaskTemplates, type TaskTemplate } from '@/components/tasks/TaskTemplates';
+import { QuickBlockerModal } from '@/components/tasks/QuickBlockerModal';
+import type { Task, TaskStatus, TaskPriority, BlockerType } from '@/types';
 
 const statusColumns: { status: TaskStatus; label: string; color: string }[] = [
   { status: 'BACKLOG', label: 'Backlog', color: 'bg-status-backlog' },
@@ -79,6 +81,8 @@ export default function Tarefas() {
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [newTaskOpen, setNewTaskOpen] = useState(false);
+  const [blockerOpen, setBlockerOpen] = useState(false);
+  const [templateData, setTemplateData] = useState<TaskTemplateData | null>(null);
   const [filterProject, setFilterProject] = useState<string>('all');
   const [filterPriority, setFilterPriority] = useState<string>('all');
   const [filterOwner, setFilterOwner] = useState<string>('all');
@@ -110,6 +114,25 @@ export default function Tarefas() {
 
   const handleTaskCreated = (task: Task) => {
     setTasks(prev => [...prev, task]);
+    setTemplateData(null);
+  };
+
+  const handleTemplateSelect = (template: TaskTemplate) => {
+    setTemplateData({
+      title: template.title,
+      description: template.description,
+      purpose: template.purpose,
+      priority: template.priority,
+    });
+    setNewTaskOpen(true);
+  };
+
+  const handleBlock = (taskId: string, blockerType: BlockerType, reason: string) => {
+    setTasks(prev => prev.map(t =>
+      t.id === taskId
+        ? { ...t, status: 'BLOCKED' as TaskStatus, updated_at: new Date().toISOString() }
+        : t
+    ));
   };
 
   const handleDragEnd = (result: DropResult) => {
@@ -175,7 +198,11 @@ export default function Tarefas() {
               </TabsTrigger>
             </TabsList>
           </Tabs>
-          <Button size="sm" className="gap-1" onClick={() => setNewTaskOpen(true)}>
+          <TaskTemplates onSelect={handleTemplateSelect} />
+          <Button variant="outline" size="sm" className="gap-1 text-xs text-destructive" onClick={() => setBlockerOpen(true)}>
+            <AlertTriangle className="h-3 w-3" /> Bloqueio
+          </Button>
+          <Button size="sm" className="gap-1" onClick={() => { setTemplateData(null); setNewTaskOpen(true); }}>
             <Plus className="h-3 w-3" /> Nova Tarefa
           </Button>
         </div>
@@ -318,7 +345,8 @@ export default function Tarefas() {
         <TaskTimeline tasks={filteredTasks} onTaskClick={openTask} />
       )}
       <TaskDetailDrawer task={selectedTask} open={drawerOpen} onOpenChange={setDrawerOpen} />
-      <NewTaskModal open={newTaskOpen} onOpenChange={setNewTaskOpen} onTaskCreated={handleTaskCreated} />
+      <NewTaskModal open={newTaskOpen} onOpenChange={setNewTaskOpen} onTaskCreated={handleTaskCreated} templateData={templateData} />
+      <QuickBlockerModal open={blockerOpen} onOpenChange={setBlockerOpen} tasks={tasks} onBlock={handleBlock} />
     </div>
   );
 }
