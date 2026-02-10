@@ -1,0 +1,165 @@
+import { useState } from 'react';
+import { LayoutGrid, List, GanttChart, Plus, Filter } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { mockTasks, getUserById, getProjectById } from '@/data/mock-data';
+import type { Task, TaskStatus } from '@/types';
+
+const statusColumns: { status: TaskStatus; label: string; color: string }[] = [
+  { status: 'BACKLOG', label: 'Backlog', color: 'bg-status-backlog' },
+  { status: 'TODO', label: 'A Fazer', color: 'bg-status-todo' },
+  { status: 'DOING', label: 'Fazendo', color: 'bg-status-doing' },
+  { status: 'BLOCKED', label: 'Bloqueado', color: 'bg-status-blocked' },
+  { status: 'DONE', label: 'Concluído', color: 'bg-status-done' },
+];
+
+const priorityColors: Record<string, string> = {
+  low: 'text-priority-low',
+  medium: 'text-priority-medium',
+  high: 'text-priority-high',
+  critical: 'text-priority-critical',
+};
+
+function TaskCard({ task }: { task: Task }) {
+  const owner = getUserById(task.owner_id);
+  const project = getProjectById(task.project_id);
+
+  return (
+    <Card className="cursor-pointer hover:shadow-md transition-shadow border border-border/60">
+      <CardContent className="p-3 space-y-2">
+        {project && (
+          <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-wide">
+            {project.name}
+          </p>
+        )}
+        <p className="text-sm font-medium leading-snug">{task.title}</p>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1.5">
+            <span className={`text-xs font-semibold ${priorityColors[task.priority]}`}>
+              {task.priority === 'critical' ? '🔴' : task.priority === 'high' ? '●' : task.priority === 'medium' ? '◑' : '○'}
+            </span>
+            {task.due_date && (
+              <span className="text-[10px] text-muted-foreground">
+                {new Date(task.due_date).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}
+              </span>
+            )}
+          </div>
+          {owner && (
+            <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[9px] font-semibold text-primary">
+              {owner.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function Tarefas() {
+  const [view, setView] = useState<'board' | 'list' | 'timeline'>('board');
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-2xl font-display font-bold">Tarefas</h1>
+          <p className="text-sm text-muted-foreground">Gerencie suas entregas com clareza.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Tabs value={view} onValueChange={(v) => setView(v as any)}>
+            <TabsList className="h-8">
+              <TabsTrigger value="board" className="gap-1 text-xs px-2">
+                <LayoutGrid className="h-3 w-3" /> Board
+              </TabsTrigger>
+              <TabsTrigger value="list" className="gap-1 text-xs px-2">
+                <List className="h-3 w-3" /> Lista
+              </TabsTrigger>
+              <TabsTrigger value="timeline" className="gap-1 text-xs px-2">
+                <GanttChart className="h-3 w-3" /> Timeline
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <Button size="sm" className="gap-1">
+            <Plus className="h-3 w-3" /> Nova Tarefa
+          </Button>
+        </div>
+      </div>
+
+      {/* Kanban Board */}
+      {view === 'board' && (
+        <div className="flex gap-4 overflow-x-auto pb-4">
+          {statusColumns.map(col => {
+            const tasks = mockTasks.filter(t => t.status === col.status);
+            return (
+              <div key={col.status} className="flex-shrink-0 w-[280px]">
+                <div className="flex items-center gap-2 mb-3 px-1">
+                  <div className={`h-2 w-2 rounded-full ${col.color}`} />
+                  <span className="text-sm font-semibold text-foreground">{col.label}</span>
+                  <Badge variant="secondary" className="text-[10px] px-1.5 h-4">
+                    {tasks.length}
+                  </Badge>
+                </div>
+                <div className="space-y-2 min-h-[200px] p-2 rounded-lg bg-muted/30">
+                  {tasks.map(task => (
+                    <TaskCard key={task.id} task={task} />
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* List View */}
+      {view === 'list' && (
+        <div className="rounded-lg border">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b bg-muted/50">
+                <th className="text-left p-3 font-medium text-muted-foreground">Tarefa</th>
+                <th className="text-left p-3 font-medium text-muted-foreground">Status</th>
+                <th className="text-left p-3 font-medium text-muted-foreground">Prioridade</th>
+                <th className="text-left p-3 font-medium text-muted-foreground">Responsável</th>
+                <th className="text-left p-3 font-medium text-muted-foreground">Prazo</th>
+              </tr>
+            </thead>
+            <tbody>
+              {mockTasks.map(task => {
+                const owner = getUserById(task.owner_id);
+                return (
+                  <tr key={task.id} className="border-b hover:bg-muted/30 cursor-pointer transition-colors">
+                    <td className="p-3 font-medium">{task.title}</td>
+                    <td className="p-3">
+                      <Badge variant="secondary" className="text-[10px]">{task.status}</Badge>
+                    </td>
+                    <td className="p-3">
+                      <span className={`text-xs font-semibold ${priorityColors[task.priority]}`}>{task.priority}</span>
+                    </td>
+                    <td className="p-3 text-muted-foreground">{owner?.name || '—'}</td>
+                    <td className="p-3 text-muted-foreground">
+                      {task.due_date ? new Date(task.due_date).toLocaleDateString('pt-BR') : '—'}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Timeline View Placeholder */}
+      {view === 'timeline' && (
+        <Card>
+          <CardContent className="flex items-center justify-center h-64">
+            <div className="text-center">
+              <GanttChart className="h-12 w-12 text-muted-foreground/30 mx-auto mb-2" />
+              <p className="text-sm text-muted-foreground">Visualização de Timeline em breve</p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
