@@ -10,8 +10,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { mockOrg } from '@/data/mock-data';
 
 export default function Configuracoes() {
-  const { currentUser } = useAuth();
-  const isAdmin = ['DIRECTOR', 'MANAGER'].includes(currentUser.role);
+  const { role } = useAuth();
+  const isAdmin = ['DIRECTOR', 'MANAGER'].includes(role || '');
 
   const [inactivityMinutes, setInactivityMinutes] = useState(mockOrg.policies.inactivity_minutes);
   const [privacyThreshold, setPrivacyThreshold] = useState(mockOrg.policies.privacy_threshold);

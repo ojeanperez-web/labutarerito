@@ -15,7 +15,7 @@ import type { InactivityResponse } from '@/types';
 import type { HelpFormData } from '@/components/wellbeing/InactivityModal';
 
 export default function MeuDia() {
-  const { currentUser } = useAuth();
+  const { profile } = useAuth();
   const [ritoOpen, setRitoOpen] = useState(false);
   const [checkinOpen, setCheckinOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -24,7 +24,7 @@ export default function MeuDia() {
   const [focusMinutes, setFocusMinutes] = useState(25);
   const [elapsed, setElapsed] = useState(0);
 
-  const myTasks = getTasksByUser(currentUser.id);
+  const myTasks = getTasksByUser(profile?.id || '');
   const doingTasks = myTasks.filter(t => t.status === 'DOING');
   const todoTasks = myTasks.filter(t => t.status === 'TODO');
   const priorities = [...doingTasks, ...todoTasks].slice(0, 3);
