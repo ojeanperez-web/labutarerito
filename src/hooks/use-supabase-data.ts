@@ -525,3 +525,88 @@ export function useUpdateProject() {
     },
   });
 }
+
+// ─── Project Phases ───
+export function useProjectPhases(projectId?: string) {
+  return useQuery({
+    queryKey: ['project-phases', projectId],
+    enabled: !!projectId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('project_phases')
+        .select('*')
+        .eq('project_id', projectId!)
+        .order('sort_order');
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useAllProjectPhases() {
+  return useQuery({
+    queryKey: ['all-project-phases'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('project_phases')
+        .select('*')
+        .order('sort_order');
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useCreateProjectPhase() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (phase: Record<string, any>) => {
+      const { data, error } = await supabase
+        .from('project_phases')
+        .insert([phase] as any)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ['project-phases', data.project_id] });
+      queryClient.invalidateQueries({ queryKey: ['all-project-phases'] });
+    },
+  });
+}
+
+export function useUpdateProjectPhase() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...updates }: { id: string } & Record<string, any>) => {
+      const { data, error } = await supabase
+        .from('project_phases')
+        .update({ ...updates, updated_at: new Date().toISOString() } as any)
+        .eq('id', id)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ['project-phases', data.project_id] });
+      queryClient.invalidateQueries({ queryKey: ['all-project-phases'] });
+    },
+  });
+}
+
+export function useDeleteProjectPhase() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, project_id }: { id: string; project_id: string }) => {
+      const { error } = await supabase.from('project_phases').delete().eq('id', id);
+      if (error) throw error;
+      return { project_id };
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['project-phases', data.project_id] });
+      queryClient.invalidateQueries({ queryKey: ['all-project-phases'] });
+    },
+  });
+}
