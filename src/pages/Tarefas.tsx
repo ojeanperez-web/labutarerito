@@ -150,7 +150,7 @@ export default function Tarefas() {
       updates.first_progress_at = new Date().toISOString();
     }
 
-    updateTask.mutate(updates);
+    updateTask.mutate(updates as { id: string } & Record<string, any>);
     createStatusEvent.mutate({ task_id: draggableId, from_status: oldStatus, to_status: newStatus, user_id: profile?.id || null });
 
     toast({ title: `Tarefa movida para ${statusLabels[newStatus]}`, description: `"${task?.title}"` });

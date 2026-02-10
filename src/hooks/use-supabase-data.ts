@@ -67,7 +67,7 @@ export function useCreateTask() {
     mutationFn: async (task: Record<string, any>) => {
       const { data, error } = await supabase
         .from('tasks')
-        .insert(task)
+        .insert([task] as any)
         .select()
         .single();
       if (error) throw error;
@@ -222,7 +222,7 @@ export function useCreateStatusEvent() {
     mutationFn: async (event: { task_id: string; from_status?: string | null; to_status: string; user_id?: string | null }) => {
       const { data, error } = await supabase
         .from('task_status_events')
-        .insert(event)
+        .insert([event] as any)
         .select()
         .single();
       if (error) throw error;
@@ -274,7 +274,7 @@ export function useCreateCheckin() {
     mutationFn: async (checkin: Record<string, any>) => {
       const { data, error } = await supabase
         .from('daily_checkins')
-        .insert(checkin)
+        .insert([checkin] as any)
         .select()
         .single();
       if (error) throw error;
@@ -293,7 +293,7 @@ export function useCreateCheckout() {
     mutationFn: async (checkout: Record<string, any>) => {
       const { data, error } = await supabase
         .from('daily_checkouts')
-        .insert(checkout)
+        .insert([checkout] as any)
         .select()
         .single();
       if (error) throw error;
@@ -326,7 +326,7 @@ export function useCreateHelpRequest() {
     mutationFn: async (req: Record<string, any>) => {
       const { data, error } = await supabase
         .from('help_requests')
-        .insert(req)
+        .insert([req] as any)
         .select()
         .single();
       if (error) throw error;
