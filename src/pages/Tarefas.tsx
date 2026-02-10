@@ -12,6 +12,7 @@ import { mockTasks as initialTasks, getUserById, getProjectById, mockProjects, m
 import { toast } from '@/hooks/use-toast';
 import { TaskDetailDrawer } from '@/components/tasks/TaskDetailDrawer';
 import { NewTaskModal } from '@/components/tasks/NewTaskModal';
+import { TaskTimeline } from '@/components/tasks/TaskTimeline';
 import type { Task, TaskStatus, TaskPriority } from '@/types';
 
 const statusColumns: { status: TaskStatus; label: string; color: string }[] = [
@@ -312,16 +313,9 @@ export default function Tarefas() {
         </div>
       )}
 
-      {/* Timeline View Placeholder */}
+      {/* Timeline View */}
       {view === 'timeline' && (
-        <Card>
-          <CardContent className="flex items-center justify-center h-64">
-            <div className="text-center">
-              <GanttChart className="h-12 w-12 text-muted-foreground/30 mx-auto mb-2" />
-              <p className="text-sm text-muted-foreground">Visualização de Timeline em breve</p>
-            </div>
-          </CardContent>
-        </Card>
+        <TaskTimeline tasks={filteredTasks} onTaskClick={openTask} />
       )}
       <TaskDetailDrawer task={selectedTask} open={drawerOpen} onOpenChange={setDrawerOpen} />
       <NewTaskModal open={newTaskOpen} onOpenChange={setNewTaskOpen} onTaskCreated={handleTaskCreated} />

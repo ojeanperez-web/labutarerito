@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import AppLayout from "@/components/layout/AppLayout";
 import Auth from "@/pages/Auth";
+import Onboarding from "@/pages/Onboarding";
 import MeuDia from "@/pages/MeuDia";
 import Tarefas from "@/pages/Tarefas";
 import Dashboards from "@/pages/Dashboards";
@@ -25,6 +26,7 @@ const App = () => (
         <BrowserRouter>
           <Routes>
             <Route path="/auth" element={<Auth />} />
+            <Route path="/onboarding" element={<Onboarding />} />
             <Route element={<AppLayout />}>
               <Route path="/" element={<MeuDia />} />
               <Route path="/tarefas" element={<Tarefas />} />

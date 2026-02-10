@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { Shield, Plus, AlertTriangle, CheckCircle, Clock, FileText } from 'lucide-react';
+import { Shield, Plus, AlertTriangle, CheckCircle, Clock, FileText, TrendingDown } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { mockNR1Reports, mockNR1Actions, getUserById, getSquadById } from '@/data/mock-data';
+import { mockNR1Reports, mockNR1Actions, getUserById, getSquadById, mockSquads } from '@/data/mock-data';
+import { toast } from '@/hooks/use-toast';
+import { NewReportModal } from '@/components/nr1/NewReportModal';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, LineChart, Line, Cell } from 'recharts';
 import type { NR1Status } from '@/types';
 
 const statusFlow: { status: NR1Status; label: string; color: string }[] = [
@@ -28,8 +31,32 @@ const categoryLabels: Record<string, string> = {
   other: 'Outro',
 };
 
+// Heatmap data per squad
+const heatmapData = mockSquads.map(sq => ({
+  squad: sq.name,
+  psychosocial: mockNR1Reports.filter(r => r.squad_id === sq.id && r.category === 'psychosocial').length,
+  ergonomic: mockNR1Reports.filter(r => r.squad_id === sq.id && r.category === 'ergonomic').length,
+  safety: mockNR1Reports.filter(r => r.squad_id === sq.id && r.category === 'safety').length,
+  total: mockNR1Reports.filter(r => r.squad_id === sq.id).length,
+}));
+
+// Trend data
+const trendData = [
+  { month: 'Set', relatos: 1 },
+  { month: 'Out', relatos: 2 },
+  { month: 'Nov', relatos: 1 },
+  { month: 'Dez', relatos: 3 },
+  { month: 'Jan', relatos: 2 },
+  { month: 'Fev', relatos: 3 },
+];
+
 export default function NR1() {
   const [tab, setTab] = useState('reports');
+  const [newReportOpen, setNewReportOpen] = useState(false);
+  const [reports, setReports] = useState(mockNR1Reports);
+
+  const openActions = mockNR1Actions.filter(a => a.status !== 'done').length;
+  const slaCompliance = Math.round((mockNR1Actions.filter(a => a.status === 'done').length / Math.max(mockNR1Actions.length, 1)) * 100);
 
   return (
     <div className="space-y-6">
@@ -41,15 +68,37 @@ export default function NR1() {
           </h1>
           <p className="text-sm text-muted-foreground">Prevenção e cuidado com as pessoas.</p>
         </div>
-        <Button size="sm" className="gap-1">
+        <Button size="sm" className="gap-1" onClick={() => setNewReportOpen(true)}>
           <Plus className="h-3 w-3" /> Novo Relato
         </Button>
       </div>
 
+      <NewReportModal
+        open={newReportOpen}
+        onOpenChange={setNewReportOpen}
+        onSubmit={(data) => {
+          const newReport = {
+            id: `nr-${Date.now()}`,
+            org_id: 'org-1',
+            created_by_user_id: data.is_anonymous ? null : 'u4',
+            is_anonymous: data.is_anonymous,
+            squad_id: data.squad_id,
+            category: data.category,
+            severity: data.severity,
+            frequency: data.frequency,
+            description: data.description,
+            status: 'NEW' as NR1Status,
+            created_at: new Date().toISOString(),
+          };
+          setReports(prev => [newReport, ...prev]);
+          toast({ title: 'Relato registrado ✅', description: data.is_anonymous ? 'Enviado anonimamente' : 'Obrigado por reportar' });
+        }}
+      />
+
       {/* Workflow Status */}
       <div className="flex gap-3 overflow-x-auto pb-2">
         {statusFlow.map(sf => {
-          const count = mockNR1Reports.filter(r => r.status === sf.status).length;
+          const count = reports.filter(r => r.status === sf.status).length;
           return (
             <Card key={sf.status} className="flex-shrink-0 min-w-[140px]">
               <CardContent className="p-3 text-center">
@@ -69,7 +118,7 @@ export default function NR1() {
         </TabsList>
 
         <TabsContent value="reports" className="mt-4 space-y-3">
-          {mockNR1Reports.map(report => {
+          {reports.map(report => {
             const squad = getSquadById(report.squad_id);
             return (
               <Card key={report.id} className="cursor-pointer hover:shadow-md transition-shadow">
@@ -135,27 +184,68 @@ export default function NR1() {
           </div>
         </TabsContent>
 
-        <TabsContent value="dashboard" className="mt-4">
+        <TabsContent value="dashboard" className="mt-4 space-y-4">
           <div className="grid md:grid-cols-3 gap-4">
             <Card>
               <CardContent className="p-4 text-center">
-                <FileText className="h-8 w-8 mx-auto text-muted-foreground/30 mb-2" />
-                <p className="text-sm text-muted-foreground">Heatmap por Squad</p>
-                <p className="text-[10px] text-muted-foreground">Em breve</p>
+                <AlertTriangle className="h-6 w-6 mx-auto text-accent mb-1" />
+                <p className="text-xs text-muted-foreground">Ações Abertas</p>
+                <p className="text-2xl font-display font-bold mt-1">{openActions}</p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-4 text-center">
-                <Clock className="h-8 w-8 mx-auto text-muted-foreground/30 mb-2" />
-                <p className="text-sm text-muted-foreground">SLA Compliance</p>
-                <p className="text-[10px] text-muted-foreground">Em breve</p>
+                <Clock className="h-6 w-6 mx-auto text-primary mb-1" />
+                <p className="text-xs text-muted-foreground">SLA Compliance</p>
+                <p className="text-2xl font-display font-bold mt-1">{slaCompliance}%</p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-4 text-center">
-                <CheckCircle className="h-8 w-8 mx-auto text-muted-foreground/30 mb-2" />
-                <p className="text-sm text-muted-foreground">Ações Abertas</p>
-                <p className="text-2xl font-display font-bold mt-1">{mockNR1Actions.filter(a => a.status !== 'done').length}</p>
+                <FileText className="h-6 w-6 mx-auto text-secondary mb-1" />
+                <p className="text-xs text-muted-foreground">Total de Relatos</p>
+                <p className="text-2xl font-display font-bold mt-1">{reports.length}</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-4">
+            {/* Heatmap by Squad */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-display">Relatos por Squad</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={200}>
+                  <BarChart data={heatmapData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis dataKey="squad" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
+                    <Bar dataKey="psychosocial" stackId="a" fill="hsl(var(--destructive))" name="Psicossocial" radius={[0, 0, 0, 0]} />
+                    <Bar dataKey="ergonomic" stackId="a" fill="hsl(var(--accent))" name="Ergonômico" radius={[0, 0, 0, 0]} />
+                    <Bar dataKey="safety" stackId="a" fill="hsl(var(--primary))" name="Segurança" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+
+            {/* Trend Line */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-display flex items-center gap-2">
+                  <TrendingDown className="h-4 w-4 text-secondary" />
+                  Tendência de relatos
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={200}>
+                  <LineChart data={trendData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
+                    <Line type="monotone" dataKey="relatos" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 4 }} />
+                  </LineChart>
+                </ResponsiveContainer>
               </CardContent>
             </Card>
           </div>
