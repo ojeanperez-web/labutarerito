@@ -14,6 +14,9 @@ import Dashboards from "@/pages/Dashboards";
 import Ritmo from "@/pages/Ritmo";
 import NR1 from "@/pages/NR1";
 import Configuracoes from "@/pages/Configuracoes";
+import Obras from "@/pages/Obras";
+import Financeiro from "@/pages/Financeiro";
+import Timesheet from "@/pages/Timesheet";
 import NotFound from "@/pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -35,6 +38,9 @@ const App = () => (
               <Route path="/dashboards" element={<Dashboards />} />
               <Route path="/ritmo" element={<Ritmo />} />
               <Route path="/nr1" element={<NR1 />} />
+              <Route path="/obras" element={<Obras />} />
+              <Route path="/financeiro" element={<Financeiro />} />
+              <Route path="/timesheet" element={<Timesheet />} />
               <Route path="/configuracoes" element={<Configuracoes />} />
             </Route>
             <Route path="*" element={<NotFound />} />

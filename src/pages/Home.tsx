@@ -4,26 +4,41 @@ import { Card, CardContent } from '@/components/ui/card';
 import {
   Sun, CheckSquare, LayoutDashboard, Activity, Shield,
   Building2, Ruler, HardHat, Cog, ShoppingCart, DollarSign, Megaphone, FolderKanban,
-  ArrowRight,
+  ArrowRight, Clock, Users, FileBarChart, TrendingUp, CalendarRange, AlertTriangle,
+  CheckCircle2, XCircle, BarChart3, ClipboardList,
 } from 'lucide-react';
 
+const painPoints = [
+  { without: 'Cronogramas confusos em planilhas dispersas', with: 'Timeline e Kanban visuais por obra', icon: CalendarRange },
+  { without: 'Custo real das obras descontrolado', with: 'Medições e margem acompanhadas em tempo real', icon: DollarSign },
+  { without: 'Equipes sem visibilidade do que priorizar', with: 'Cada colaborador sabe seu foco do dia', icon: Users },
+  { without: 'Retrabalho por falhas de comunicação', with: 'Decisões registradas dentro de cada tarefa', icon: AlertTriangle },
+  { without: 'Horas desperdiçadas sem rastreio', with: 'Timesheet integrado por obra e atividade', icon: Clock },
+  { without: 'Desgaste da equipe invisível até a crise', with: 'Check-in emocional e alertas de bem-estar', icon: Shield },
+];
+
 const features = [
-  { icon: Sun, title: 'Meu Dia', desc: 'Check-in emocional e foco diário. Comece o dia com clareza sobre como você está e o que vai priorizar.' },
-  { icon: CheckSquare, title: 'Tarefas', desc: 'Kanban com subtarefas, bloqueios e templates prontos por área. Organize entregas sem perder o contexto.' },
-  { icon: LayoutDashboard, title: 'Dashboards', desc: 'Métricas de entrega e bem-estar da equipe. Visão gerencial com dados que importam.' },
-  { icon: Activity, title: 'Ritmo', desc: 'Acompanhamento de foco e sessões de trabalho. Entenda o ritmo real da equipe.' },
-  { icon: Shield, title: 'NR-1', desc: 'Relatos de riscos psicossociais com conformidade legal. Cuide de quem constrói.' },
+  { icon: CalendarRange, title: 'Cronogramas Visuais', desc: 'Kanban e timeline por obra. Acompanhe cada etapa construtiva com clareza total.' },
+  { icon: Building2, title: 'Gestão de Obras', desc: 'Gerencie múltiplas obras simultaneamente com status, progresso e equipe em um só lugar.' },
+  { icon: Clock, title: 'Controle de Horas', desc: 'Timesheet por equipe e frente de trabalho. Saiba onde o tempo está sendo investido.' },
+  { icon: DollarSign, title: 'Medições e Financeiro', desc: 'Controle de medições, orçado vs. realizado e margem por obra.' },
+  { icon: BarChart3, title: 'Dashboards de Obra', desc: 'Métricas de produtividade, avanço físico-financeiro e margem consolidada.' },
+  { icon: ClipboardList, title: 'Templates por Área', desc: 'Modelos prontos para Engenharia, Arquitetura, Compras, Financeiro e mais.' },
+  { icon: Sun, title: 'Bem-estar e Check-in', desc: 'Check-in emocional diário. Cuide de quem constrói antes de cobrar entregas.' },
+  { icon: Shield, title: 'NR-1 e Conformidade', desc: 'Relatos de riscos psicossociais anônimos. Atenda à legislação sem burocracia.' },
+  { icon: Users, title: 'Equipes em Campo', desc: 'Gestão de equipes distribuídas entre escritório e canteiro de obras.' },
+  { icon: FileBarChart, title: 'Relatórios', desc: 'Relatórios de progresso para stakeholders, diretoria e clientes.' },
 ];
 
 const areas = [
-  { icon: Ruler, name: 'Arquitetura', examples: ['Revisão de projeto arquitetônico', 'Compatibilização de disciplinas'] },
-  { icon: FolderKanban, name: 'Projetos', examples: ['Cronograma de obra', 'Acompanhamento de marco contratual'] },
-  { icon: Building2, name: 'Edificações', examples: ['Checklist de vistoria', 'Controle de qualidade de etapa'] },
-  { icon: HardHat, name: 'Engenharia', examples: ['Análise de solo/fundação', 'Laudo técnico'] },
-  { icon: Cog, name: 'Administrativo', examples: ['Processo de contratação', 'Controle de documentos'] },
-  { icon: ShoppingCart, name: 'Compras', examples: ['Cotação de materiais', 'Acompanhamento de entrega de fornecedor'] },
-  { icon: DollarSign, name: 'Financeiro', examples: ['Medição de obra', 'Conciliação de pagamentos'] },
-  { icon: Megaphone, name: 'Comunicação', examples: ['Comunicado de obra', 'Relatório para stakeholders'] },
+  { icon: Ruler, name: 'Arquitetura', examples: ['Análise de viabilidade', 'Aprovação em prefeitura', 'Compatibilização de disciplinas'] },
+  { icon: FolderKanban, name: 'Projetos', examples: ['Cronograma de obra', 'Plano de ataque', 'Reunião de kick-off'] },
+  { icon: Building2, name: 'Edificações', examples: ['Diário de obra', 'Checklist de vistoria', 'Comissionamento de sistemas'] },
+  { icon: HardHat, name: 'Engenharia', examples: ['Dimensionamento estrutural', 'Memorial de cálculo', 'Acompanhamento de concretagem'] },
+  { icon: Cog, name: 'Administrativo', examples: ['Processo de contratação', 'Controle de documentos', 'Gestão de alvarás'] },
+  { icon: ShoppingCart, name: 'Compras', examples: ['Mapa comparativo de preços', 'Qualificação de fornecedor', 'Acompanhamento de entrega'] },
+  { icon: DollarSign, name: 'Financeiro', examples: ['Medição de obra', 'Fluxo de caixa', 'Reajuste contratual'] },
+  { icon: Megaphone, name: 'Comunicação', examples: ['Comunicado de obra', 'Relatório para stakeholders', 'Ata de reunião'] },
 ];
 
 export default function Home() {
@@ -46,13 +61,18 @@ export default function Home() {
 
       {/* Hero */}
       <section className="mx-auto max-w-4xl px-4 py-24 text-center md:py-32">
+        <div className="mb-6 inline-flex items-center gap-2 rounded-full border bg-muted/50 px-4 py-1.5 text-xs text-muted-foreground">
+          <HardHat className="h-3.5 w-3.5" />
+          Feito para escritórios de engenharia e incorporadoras
+        </div>
         <h1 className="font-display text-4xl font-extrabold tracking-tight md:text-5xl lg:text-6xl">
-          Clareza para entregar.
+          Gestão inteligente
           <br />
-          <span className="text-primary">Ritmo para viver.</span>
+          <span className="text-primary">para quem constrói.</span>
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">
-          A ferramenta de gestão feita para quem constrói — literalmente. Tarefas, bem-estar e conformidade reunidos em um só lugar para construtoras e incorporadoras.
+          Obras, cronogramas, equipes e bem-estar em um só lugar.
+          O Rito Flow une produtividade e cuidado com as pessoas para construtoras e escritórios de engenharia que querem entregar melhor — sem desgastar quem faz acontecer.
         </p>
         <div className="mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
           <Button asChild size="lg" className="gap-2">
@@ -60,25 +80,61 @@ export default function Home() {
               Comece agora <ArrowRight className="h-4 w-4" />
             </Link>
           </Button>
+          <Button asChild variant="outline" size="lg">
+            <a href="#funcionalidades">Ver funcionalidades</a>
+          </Button>
+        </div>
+      </section>
+
+      {/* Dores: Sem vs Com */}
+      <section className="border-t bg-muted/30 py-20">
+        <div className="mx-auto max-w-6xl px-4">
+          <h2 className="text-center font-display text-2xl font-bold md:text-3xl">
+            O que muda com o Rito Flow
+          </h2>
+          <p className="mx-auto mt-3 max-w-xl text-center text-muted-foreground">
+            Problemas reais de quem gerencia obras — resolvidos com simplicidade.
+          </p>
+          <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {painPoints.map((p, i) => (
+              <Card key={i} className="border bg-card">
+                <CardContent className="flex flex-col gap-4 p-5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10">
+                    <p.icon className="h-4 w-4 text-primary" />
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+                    <span className="text-sm text-muted-foreground">{p.without}</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-secondary" />
+                    <span className="text-sm font-medium">{p.with}</span>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
         </div>
       </section>
 
       {/* Funcionalidades */}
-      <section className="border-t bg-muted/30 py-20">
+      <section id="funcionalidades" className="py-20">
         <div className="mx-auto max-w-6xl px-4">
-          <h2 className="text-center font-display text-2xl font-bold md:text-3xl">Tudo o que sua equipe precisa</h2>
+          <h2 className="text-center font-display text-2xl font-bold md:text-3xl">
+            Tudo o que seu escritório precisa
+          </h2>
           <p className="mx-auto mt-3 max-w-xl text-center text-muted-foreground">
-            Módulos integrados para organizar entregas, cuidar das pessoas e manter a conformidade.
+            Da gestão de obras ao cuidado com as pessoas — módulos integrados que funcionam juntos.
           </p>
-          <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {features.map(f => (
               <Card key={f.title} className="border bg-card transition-shadow hover:shadow-md">
-                <CardContent className="flex flex-col gap-3 p-6">
+                <CardContent className="flex flex-col gap-3 p-5">
                   <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
                     <f.icon className="h-5 w-5 text-primary" />
                   </div>
-                  <h3 className="font-display text-lg font-semibold">{f.title}</h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed">{f.desc}</p>
+                  <h3 className="font-display text-sm font-semibold">{f.title}</h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{f.desc}</p>
                 </CardContent>
               </Card>
             ))}
@@ -87,11 +143,11 @@ export default function Home() {
       </section>
 
       {/* Áreas atendidas */}
-      <section className="py-20">
+      <section className="border-t bg-muted/30 py-20">
         <div className="mx-auto max-w-6xl px-4">
           <h2 className="text-center font-display text-2xl font-bold md:text-3xl">Templates prontos por área</h2>
           <p className="mx-auto mt-3 max-w-xl text-center text-muted-foreground">
-            Comece a usar em minutos com modelos de tarefas pensados para cada departamento da sua construtora.
+            Comece a usar em minutos com modelos de tarefas pensados para cada departamento.
           </p>
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {areas.map(a => (
@@ -114,19 +170,33 @@ export default function Home() {
       </section>
 
       {/* Manifesto */}
-      <section className="border-t bg-muted/30 py-20">
+      <section className="py-20">
         <div className="mx-auto max-w-3xl px-4 text-center">
-          <h2 className="font-display text-2xl font-bold md:text-3xl">Feito com quem constrói</h2>
+          <h2 className="font-display text-2xl font-bold md:text-3xl">
+            A ferramenta que entende quem constrói
+          </h2>
           <div className="mx-auto mt-8 max-w-2xl space-y-4 text-muted-foreground leading-relaxed">
             <p>
-              Quem ergue paredes, compatibiliza projetos e gerencia equipes em campo merece uma ferramenta que entenda seu ritmo.
+              Engenheiros, arquitetos, mestres de obra, compradores, financeiro — cada pessoa que participa de uma obra carrega prazos apertados, decisões técnicas complexas e a pressão de entregar com qualidade.
             </p>
             <p>
-              O Rito Flow não cobra produtividade — oferece <strong className="text-foreground">clareza</strong>. Não vigia — <strong className="text-foreground">cuida</strong>. Não gamifica — <strong className="text-foreground">respeita</strong>.
+              O Rito Flow nasceu para dar <strong className="text-foreground">clareza</strong> no que fazer,
+              <strong className="text-foreground"> ritmo</strong> para executar sem sobrecarga e
+              <strong className="text-foreground"> cuidado</strong> com quem faz tudo acontecer.
             </p>
             <p>
+              Não gamifica. Não vigia. Não cobra. <strong className="text-foreground">Faz junto.</strong>
+            </p>
+            <p className="pt-2 text-sm italic">
               Porque entregar bem começa por estar bem.
             </p>
+          </div>
+          <div className="mt-10">
+            <Button asChild size="lg" className="gap-2">
+              <Link to="/auth">
+                Experimente o Rito Flow <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
           </div>
         </div>
       </section>
@@ -140,7 +210,7 @@ export default function Home() {
             </div>
             <span className="text-sm font-semibold">Rito Flow</span>
           </div>
-          <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} Rito Flow. Clareza para entregar. Ritmo para viver.</p>
+          <p className="text-xs text-muted-foreground">© {new Date().getFullYear()} Rito Flow. Gestão inteligente para quem constrói.</p>
           <Button asChild variant="outline" size="sm">
             <Link to="/auth">Começar</Link>
           </Button>

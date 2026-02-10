@@ -1,5 +1,6 @@
 import {
-  Calendar, CheckSquare, LayoutDashboard, Activity, Shield, Settings, Sun, Moon, ChevronUp, LogOut
+  Calendar, CheckSquare, LayoutDashboard, Activity, Shield, Settings, Sun, Moon, ChevronUp, LogOut,
+  Building2, DollarSign, Clock,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -19,6 +20,9 @@ const navItems = [
   { label: 'Tarefas', icon: CheckSquare, path: '/tarefas', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'COLLABORATOR'] },
   { label: 'Dashboards', icon: LayoutDashboard, path: '/dashboards', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'HR_SST'] },
   { label: 'Ritmo', icon: Activity, path: '/ritmo', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'COLLABORATOR'] },
+  { label: 'Obras', icon: Building2, path: '/obras', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'COLLABORATOR'] },
+  { label: 'Financeiro', icon: DollarSign, path: '/financeiro', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR'] },
+  { label: 'Timesheet', icon: Clock, path: '/timesheet', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'COLLABORATOR'] },
   { label: 'NR-1', icon: Shield, path: '/nr1', roles: ['DIRECTOR', 'MANAGER', 'HR_SST', 'COLLABORATOR'] },
   { label: 'Configurações', icon: Settings, path: '/configuracoes', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'COLLABORATOR', 'HR_SST'] },
 ];

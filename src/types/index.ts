@@ -237,3 +237,28 @@ export interface Reminder {
   enabled: boolean;
   meeting_mode_enabled: boolean;
 }
+
+// ============ PROJECT / OBRA TYPES ============
+
+export type ProjectStatus = 'PLANNING' | 'IN_PROGRESS' | 'COMPLETED' | 'ON_HOLD';
+
+export type MeasurementStatus = 'PENDING' | 'SUBMITTED' | 'APPROVED' | 'PAID';
+
+export interface Measurement {
+  id: string;
+  project_id: string;
+  period: string;
+  value: number;
+  status: MeasurementStatus;
+  items: string;
+  created_at: string;
+}
+
+export interface TimesheetEntry {
+  id: string;
+  user_id: string;
+  project_id: string;
+  date: string;
+  hours: number;
+  activity_description: string;
+}
