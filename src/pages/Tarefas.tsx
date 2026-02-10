@@ -1,15 +1,18 @@
-import { useState } from 'react';
-import { LayoutGrid, List, GanttChart, Plus } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { LayoutGrid, List, GanttChart, Plus, Filter, X } from 'lucide-react';
 import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-pangea/dnd';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { mockTasks as initialTasks, getUserById, getProjectById } from '@/data/mock-data';
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select';
+import { mockTasks as initialTasks, getUserById, getProjectById, mockProjects, mockUsers } from '@/data/mock-data';
 import { toast } from '@/hooks/use-toast';
 import { TaskDetailDrawer } from '@/components/tasks/TaskDetailDrawer';
 import { NewTaskModal } from '@/components/tasks/NewTaskModal';
-import type { Task, TaskStatus } from '@/types';
+import type { Task, TaskStatus, TaskPriority } from '@/types';
 
 const statusColumns: { status: TaskStatus; label: string; color: string }[] = [
   { status: 'BACKLOG', label: 'Backlog', color: 'bg-status-backlog' },
@@ -75,6 +78,29 @@ export default function Tarefas() {
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [newTaskOpen, setNewTaskOpen] = useState(false);
+  const [filterProject, setFilterProject] = useState<string>('all');
+  const [filterPriority, setFilterPriority] = useState<string>('all');
+  const [filterOwner, setFilterOwner] = useState<string>('all');
+
+  const hasFilters = filterProject !== 'all' || filterPriority !== 'all' || filterOwner !== 'all';
+
+  const clearFilters = () => {
+    setFilterProject('all');
+    setFilterPriority('all');
+    setFilterOwner('all');
+  };
+
+  const filteredTasks = useMemo(() => {
+    return tasks.filter(t => {
+      if (filterProject !== 'all' && t.project_id !== filterProject) return false;
+      if (filterPriority !== 'all' && t.priority !== filterPriority) return false;
+      if (filterOwner !== 'all' && t.owner_id !== filterOwner) return false;
+      return true;
+    });
+  }, [tasks, filterProject, filterPriority, filterOwner]);
+
+  // Unique owners from tasks
+  const taskOwnerIds = [...new Set(tasks.map(t => t.owner_id))];
 
   const openTask = (task: Task) => {
     setSelectedTask(task);
@@ -125,7 +151,7 @@ export default function Tarefas() {
   };
 
   // Group tasks by status preserving order
-  const getTasksForColumn = (status: TaskStatus) => tasks.filter(t => t.status === status);
+  const getTasksForColumn = (status: TaskStatus) => filteredTasks.filter(t => t.status === status);
 
   return (
     <div className="space-y-4">
@@ -152,6 +178,51 @@ export default function Tarefas() {
             <Plus className="h-3 w-3" /> Nova Tarefa
           </Button>
         </div>
+      </div>
+
+      {/* Filters */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <Filter className="h-3.5 w-3.5 text-muted-foreground" />
+        <Select value={filterProject} onValueChange={setFilterProject}>
+          <SelectTrigger className="h-8 w-[150px] text-xs">
+            <SelectValue placeholder="Projeto" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos projetos</SelectItem>
+            {mockProjects.map(p => (
+              <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={filterPriority} onValueChange={setFilterPriority}>
+          <SelectTrigger className="h-8 w-[130px] text-xs">
+            <SelectValue placeholder="Prioridade" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todas</SelectItem>
+            <SelectItem value="critical">🔴 Crítica</SelectItem>
+            <SelectItem value="high">● Alta</SelectItem>
+            <SelectItem value="medium">◑ Média</SelectItem>
+            <SelectItem value="low">○ Baixa</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={filterOwner} onValueChange={setFilterOwner}>
+          <SelectTrigger className="h-8 w-[150px] text-xs">
+            <SelectValue placeholder="Responsável" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos</SelectItem>
+            {taskOwnerIds.map(id => {
+              const u = getUserById(id);
+              return u ? <SelectItem key={id} value={id}>{u.name}</SelectItem> : null;
+            })}
+          </SelectContent>
+        </Select>
+        {hasFilters && (
+          <Button variant="ghost" size="sm" onClick={clearFilters} className="h-8 px-2 text-xs gap-1 text-muted-foreground">
+            <X className="h-3 w-3" /> Limpar
+          </Button>
+        )}
       </div>
 
       {/* Kanban Board with Drag & Drop */}
@@ -218,7 +289,7 @@ export default function Tarefas() {
               </tr>
             </thead>
             <tbody>
-              {tasks.map(task => {
+              {filteredTasks.map(task => {
                 const owner = getUserById(task.owner_id);
                 return (
                   <tr key={task.id} className="border-b hover:bg-muted/30 cursor-pointer transition-colors" onClick={() => openTask(task)}>
