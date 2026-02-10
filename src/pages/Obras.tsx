@@ -10,8 +10,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Plus, Building2, MapPin, Calendar, Users, Search, Filter, Loader2, Pencil } from 'lucide-react';
+import { Plus, Building2, MapPin, Calendar, Users, Search, Filter, Loader2, Pencil, LayoutGrid, GanttChart as GanttIcon } from 'lucide-react';
 import { useProjects, useCreateProject, useUpdateProject } from '@/hooks/use-supabase-data';
+import GanttChart from '@/components/obras/GanttChart';
 import { useToast } from '@/hooks/use-toast';
 import type { ProjectStatus } from '@/types';
 
@@ -36,6 +37,7 @@ export default function Obras() {
   const [selectedProject, setSelectedProject] = useState<any>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'cards' | 'gantt'>('cards');
 
   // Form state
   const [form, setForm] = useState({ name: '', address: '', client_name: '', start_date: '', end_date: '', budget: '', description: '' });
@@ -135,18 +137,26 @@ export default function Obras() {
         </Select>
       </div>
 
-      {/* Cards resumo */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* View toggle + Cards resumo */}
+      <div className="flex items-center justify-between">
+        <div className="grid flex-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 mr-4">
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Total de obras</p><p className="text-2xl font-bold">{allProjects.length}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Em execução</p><p className="text-2xl font-bold text-primary">{inProgress}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Orçamento total</p><p className="text-2xl font-bold">{formatCurrency(totalBudget)}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Progresso médio</p><p className="text-2xl font-bold">{avgProgress}%</p></CardContent></Card>
+        </div>
+        <div className="flex gap-1 rounded-md border p-1 shrink-0 self-start">
+          <Button variant={viewMode === 'cards' ? 'secondary' : 'ghost'} size="icon" className="h-8 w-8" onClick={() => setViewMode('cards')}><LayoutGrid className="h-4 w-4" /></Button>
+          <Button variant={viewMode === 'gantt' ? 'secondary' : 'ghost'} size="icon" className="h-8 w-8" onClick={() => setViewMode('gantt')}><GanttIcon className="h-4 w-4" /></Button>
+        </div>
       </div>
 
       {isLoading ? (
         <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>
       ) : filtered.length === 0 ? (
         <Card><CardContent className="p-8 text-center text-muted-foreground">Nenhuma obra encontrada. Crie a primeira!</CardContent></Card>
+      ) : viewMode === 'gantt' ? (
+        <GanttChart projects={filtered} />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map(p => {
