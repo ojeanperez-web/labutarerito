@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { User, AppRole } from '@/types';
 import { mockUsers } from '@/data/mock-data';
 
@@ -12,7 +12,7 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+export function AuthProvider({ children }: { children: ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User>(mockUsers[3]); // Diego - COLLABORATOR
   const [isAuthenticated, setIsAuthenticated] = useState(true); // Start authenticated for demo
 
