@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { mockTasks as initialTasks, getUserById, getProjectById } from '@/data/mock-data';
 import { toast } from '@/hooks/use-toast';
+import { TaskDetailDrawer } from '@/components/tasks/TaskDetailDrawer';
 import type { Task, TaskStatus } from '@/types';
 
 const statusColumns: { status: TaskStatus; label: string; color: string }[] = [
@@ -32,12 +33,12 @@ const priorityColors: Record<string, string> = {
   critical: 'text-priority-critical',
 };
 
-function TaskCard({ task, isDragging }: { task: Task; isDragging?: boolean }) {
+function TaskCard({ task, isDragging, onClick }: { task: Task; isDragging?: boolean; onClick?: () => void }) {
   const owner = getUserById(task.owner_id);
   const project = getProjectById(task.project_id);
 
   return (
-    <Card className={`cursor-grab active:cursor-grabbing transition-shadow border border-border/60 ${isDragging ? 'shadow-lg ring-2 ring-primary/20 rotate-1' : 'hover:shadow-md'}`}>
+    <Card onClick={onClick} className={`cursor-grab active:cursor-grabbing transition-shadow border border-border/60 ${isDragging ? 'shadow-lg ring-2 ring-primary/20 rotate-1' : 'hover:shadow-md'}`}>
       <CardContent className="p-3 space-y-2">
         {project && (
           <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-wide">
@@ -70,6 +71,13 @@ function TaskCard({ task, isDragging }: { task: Task; isDragging?: boolean }) {
 export default function Tarefas() {
   const [view, setView] = useState<'board' | 'list' | 'timeline'>('board');
   const [tasks, setTasks] = useState<Task[]>([...initialTasks]);
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const openTask = (task: Task) => {
+    setSelectedTask(task);
+    setDrawerOpen(true);
+  };
 
   const handleDragEnd = (result: DropResult) => {
     const { source, destination, draggableId } = result;
@@ -174,7 +182,7 @@ export default function Tarefas() {
                                 {...provided.draggableProps}
                                 {...provided.dragHandleProps}
                               >
-                                <TaskCard task={task} isDragging={snapshot.isDragging} />
+                                <TaskCard task={task} isDragging={snapshot.isDragging} onClick={() => openTask(task)} />
                               </div>
                             )}
                           </Draggable>
@@ -207,7 +215,7 @@ export default function Tarefas() {
               {tasks.map(task => {
                 const owner = getUserById(task.owner_id);
                 return (
-                  <tr key={task.id} className="border-b hover:bg-muted/30 cursor-pointer transition-colors">
+                  <tr key={task.id} className="border-b hover:bg-muted/30 cursor-pointer transition-colors" onClick={() => openTask(task)}>
                     <td className="p-3 font-medium">{task.title}</td>
                     <td className="p-3">
                       <Badge variant="secondary" className="text-[10px]">{task.status}</Badge>
@@ -238,6 +246,7 @@ export default function Tarefas() {
           </CardContent>
         </Card>
       )}
+      <TaskDetailDrawer task={selectedTask} open={drawerOpen} onOpenChange={setDrawerOpen} />
     </div>
   );
 }
