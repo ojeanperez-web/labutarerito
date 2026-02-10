@@ -11,8 +11,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Plus, Building2, MapPin, Calendar, Users, Search, Filter, Loader2, Pencil, LayoutGrid, GanttChart as GanttIcon } from 'lucide-react';
-import { useProjects, useCreateProject, useUpdateProject } from '@/hooks/use-supabase-data';
+import { useProjects, useCreateProject, useUpdateProject, useAllProjectPhases } from '@/hooks/use-supabase-data';
 import GanttChart from '@/components/obras/GanttChart';
+import ProjectPhasesManager from '@/components/obras/ProjectPhasesManager';
 import { useToast } from '@/hooks/use-toast';
 import type { ProjectStatus } from '@/types';
 
@@ -29,6 +30,7 @@ function formatCurrency(value: number) {
 
 export default function Obras() {
   const { data: projects, isLoading } = useProjects();
+  const { data: allPhases } = useAllProjectPhases();
   const createProject = useCreateProject();
   const updateProject = useUpdateProject();
   const { toast } = useToast();
@@ -156,7 +158,7 @@ export default function Obras() {
       ) : filtered.length === 0 ? (
         <Card><CardContent className="p-8 text-center text-muted-foreground">Nenhuma obra encontrada. Crie a primeira!</CardContent></Card>
       ) : viewMode === 'gantt' ? (
-        <GanttChart projects={filtered} />
+        <GanttChart projects={filtered} phases={(allPhases as any[]) || []} />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map(p => {
@@ -254,6 +256,7 @@ export default function Obras() {
               <Tabs defaultValue="info" className="mt-2">
                 <TabsList>
                   <TabsTrigger value="info">Informações</TabsTrigger>
+                  <TabsTrigger value="phases">Etapas</TabsTrigger>
                   <TabsTrigger value="tasks">Tarefas</TabsTrigger>
                   <TabsTrigger value="team">Equipe</TabsTrigger>
                 </TabsList>
@@ -269,6 +272,9 @@ export default function Obras() {
                     <div className="flex justify-between text-sm"><span>Progresso geral</span><span className="font-medium">{selectedProject.progress_percent}%</span></div>
                     <Progress value={selectedProject.progress_percent} className="h-3" />
                   </div>
+                </TabsContent>
+                <TabsContent value="phases" className="pt-4">
+                  <ProjectPhasesManager projectId={selectedProject.id} />
                 </TabsContent>
                 <TabsContent value="tasks" className="pt-4">
                   <p className="text-sm text-muted-foreground">As tarefas vinculadas a esta obra aparecerão aqui.</p>
