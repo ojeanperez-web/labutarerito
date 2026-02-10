@@ -1,20 +1,25 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { Play, Pause, Coffee, Sun, Moon, HelpCircle, Clock } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { useAuth } from '@/contexts/AuthContext';
-import { getTasksByUser } from '@/data/mock-data';
+import { getTasksByUser, mockOrg } from '@/data/mock-data';
 import CheckinModal from '@/components/wellbeing/CheckinModal';
 import CheckoutModal from '@/components/wellbeing/CheckoutModal';
+import InactivityModal from '@/components/wellbeing/InactivityModal';
+import { useInactivityDetector } from '@/hooks/use-inactivity-detector';
 import { toast } from '@/hooks/use-toast';
+import type { InactivityResponse } from '@/types';
+import type { HelpFormData } from '@/components/wellbeing/InactivityModal';
 
 export default function MeuDia() {
   const { currentUser } = useAuth();
   const [ritoOpen, setRitoOpen] = useState(false);
   const [checkinOpen, setCheckinOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [inactivityOpen, setInactivityOpen] = useState(false);
   const [focusActive, setFocusActive] = useState(false);
   const [focusMinutes, setFocusMinutes] = useState(25);
   const [elapsed, setElapsed] = useState(0);
@@ -23,6 +28,29 @@ export default function MeuDia() {
   const doingTasks = myTasks.filter(t => t.status === 'DOING');
   const todoTasks = myTasks.filter(t => t.status === 'TODO');
   const priorities = [...doingTasks, ...todoTasks].slice(0, 3);
+
+  const handleInactivity = useCallback(() => {
+    setInactivityOpen(true);
+  }, []);
+
+  const { suppressForToday } = useInactivityDetector({
+    thresholdMinutes: mockOrg.policies.inactivity_minutes,
+    enabled: ritoOpen,
+    hasFocusSession: focusActive,
+    onInactive: handleInactivity,
+  });
+
+  const handleInactivityRespond = (response: InactivityResponse, helpData?: HelpFormData) => {
+    const labels: Record<InactivityResponse, string> = {
+      continue: 'Certo, continuando na tarefa ✊',
+      pause: 'Rastreamento pausado. Tudo bem descansar.',
+      forgot_close: 'Tarefa marcada como concluída ✅',
+      not_in_task: 'Rastreamento parado. Sem pressa.',
+      help_request: `Pedido de ajuda enviado${helpData ? `: ${helpData.reason.slice(0, 50)}` : ''}`,
+      dismiss: 'Ok, dispensado.',
+    };
+    toast({ title: labels[response] || 'Registrado' });
+  };
 
   const statusBadge = (s: string) => {
     const colors: Record<string, string> = {
@@ -92,6 +120,15 @@ export default function MeuDia() {
           setCheckoutOpen(false);
           toast({ title: 'Rito encerrado 🌙', description: 'Descanse bem. Até amanhã!' });
         }}
+      />
+
+      <InactivityModal
+        open={inactivityOpen}
+        onOpenChange={setInactivityOpen}
+        activeTaskTitle={doingTasks[0]?.title}
+        onRespond={handleInactivityRespond}
+        onDismiss={() => toast({ title: 'Dispensado' })}
+        onSuppressToday={suppressForToday}
       />
 
       <div className="grid gap-4 md:grid-cols-2">
