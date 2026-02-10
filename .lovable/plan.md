@@ -1,27 +1,64 @@
 
-## Corrigir erros de build nos hooks do Supabase
+## Pagina Home + Templates por area da Labutare
 
-Os erros sao todos do mesmo tipo: o Supabase SDK espera arrays nos `.insert()`, mas estamos passando objetos. A solucao e wrappear cada valor em `[valor]` ou usar cast `as any`.
+### 1. Nova pagina `src/pages/Home.tsx`
 
-### Alteracoes no `src/hooks/use-supabase-data.ts`
+Pagina publica (sem autenticacao) que apresenta o Rito Flow. Estrutura em secoes verticais com scroll suave:
 
-6 correcoes, todas no padrao `.insert([valor] as any)`:
+**Hero**
+- Logo Rito Flow + tagline "Clareza para entregar. Ritmo para viver."
+- Subtitulo contextualizando para construtoras/incorporadoras
+- CTA "Comece agora" -> `/auth`
 
-1. **Linha 70** (`useCreateTask`): `.insert(task)` -> `.insert([task] as any)`
-2. **Linha 225** (`useCreateStatusEvent`): `.insert(event)` -> `.insert([event] as any)`
-3. **Linha 277** (`useCreateCheckin`): `.insert(checkin)` -> `.insert([checkin] as any)`
-4. **Linha 296** (`useCreateCheckout`): `.insert(checkout)` -> `.insert([checkout] as any)`
-5. **Linha 329** (`useCreateHelpRequest`): `.insert(req)` -> `.insert([req] as any)`
+**Funcionalidades** (grid de cards com icones)
+- Meu Dia: check-in emocional e foco diario
+- Tarefas: kanban com subtarefas, bloqueios e templates
+- Dashboards: metricas de entrega e bem-estar da equipe
+- Ritmo: acompanhamento de foco e sessoes de trabalho
+- NR-1: relatos de riscos psicossociais (conformidade legal)
 
-### Alteracao no `src/pages/Tarefas.tsx`
+**Areas atendidas** (grid com icones por area)
+- Arquitetura, Projetos, Edificacoes, Engenharia, Administrativo, Compras, Financeiro, Comunicacao
+- Cada card mostra 2-3 exemplos de templates pre-prontos para aquela area
 
-6. **Linha 153**: Adicionar `id` explicitamente no cast:
-   ```typescript
-   updateTask.mutate(updates as { id: string } & Record<string, any>);
-   ```
+**Manifesto**
+- Secao com o tom "faz com a pessoa": texto curto sobre clareza, ritmo e cuidado com quem constroi
 
-### Resumo
+**Footer**
+- Links simples + CTA secundario
 
-- 5 fixes identicos em `use-supabase-data.ts` (wrap insert arg em array + `as any`)
-- 1 fix de tipagem em `Tarefas.tsx` (cast do objeto para incluir `id`)
-- Nenhuma mudanca de logica, apenas ajustes de tipo
+### 2. Templates por area em `src/components/tasks/TaskTemplates.tsx`
+
+Expandir o array `templates` com templates especificos para construcao civil, agrupados por area:
+
+| Area | Templates |
+|---|---|
+| Arquitetura | Revisao de projeto arquitetonico, Compatibilizacao de disciplinas |
+| Projetos | Cronograma de obra, Acompanhamento de marco contratual |
+| Edificacoes | Checklist de vistoria, Controle de qualidade de etapa |
+| Engenharia | Analise de solo/fundacao, Laudo tecnico |
+| Administrativo | Processo de contratacao, Controle de documentos |
+| Compras | Cotacao de materiais, Acompanhamento de entrega de fornecedor |
+| Financeiro | Medicao de obra, Conciliacao de pagamentos |
+| Comunicacao | Comunicado de obra, Relatorio para stakeholders |
+
+Cada template tera `label`, `title`, `description` (com checklist pre-preenchido), `purpose` e `priority` adequados.
+
+Os templates serao agrupados visualmente no dropdown com separadores e labels de area.
+
+### 3. Roteamento
+
+- Rota `/` passa a ser a Home publica
+- Rota `/meu-dia` vira a pagina autenticada (antigo `/`)
+- Atualizar `App.tsx` e `AppSidebar.tsx` para refletir a mudanca
+
+### Detalhes tecnicos
+
+**Arquivos criados:**
+- `src/pages/Home.tsx` — pagina landing page completa
+
+**Arquivos modificados:**
+- `src/App.tsx` — rota `/` -> Home, `/meu-dia` -> MeuDia (dentro do AppLayout)
+- `src/components/layout/AppSidebar.tsx` — atualizar path de "Meu Dia" para `/meu-dia`
+- `src/components/tasks/TaskTemplates.tsx` — expandir com ~16 templates agrupados por area
+- `src/components/layout/AppLayout.tsx` — redirecionar usuario autenticado para `/meu-dia` se necessario
