@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import {
   Target, CheckSquare, MessageSquare, Gavel, Link2, History, Clock,
-  Send, Plus, Trash2, User, Calendar, AlertTriangle,
+  Send, Plus, Trash2, User, Calendar, AlertTriangle, Play, Square,
 } from 'lucide-react';
+import { useActiveFocusSession, useStartTaskWork, useStopTaskWork, useStopAllActiveSessions } from '@/hooks/use-task-timesheet';
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle,
 } from '@/components/ui/sheet';
@@ -65,6 +66,11 @@ export function TaskDetailDrawer({ task, open, onOpenChange }: Props) {
   const { data: comments = [] } = useTaskComments(taskId);
   const { data: statusEvents = [] } = useTaskStatusEvents(taskId);
   const { data: focusSessions = [] } = useFocusSessions(taskId);
+  const { data: activeSession } = useActiveFocusSession(taskId);
+
+  const startWork = useStartTaskWork();
+  const stopWork = useStopTaskWork();
+  const stopAll = useStopAllActiveSessions();
 
   const upsertCheckItem = useUpsertChecklistItem();
   const deleteCheckItem = useDeleteChecklistItem();
@@ -75,6 +81,18 @@ export function TaskDetailDrawer({ task, open, onOpenChange }: Props) {
   const [newCheckItem, setNewCheckItem] = useState('');
 
   if (!task) return null;
+
+  const isTracking = !!activeSession;
+
+  const handleToggleTracking = () => {
+    if (isTracking) {
+      stopWork.mutate({ taskId: task.id, task });
+    } else {
+      stopAll.mutateAsync().then(() => {
+        startWork.mutate({ taskId: task.id });
+      });
+    }
+  };
 
   const owner = profiles.find(p => p.id === task.owner_id);
   const creator = profiles.find(p => p.id === task.created_by);
@@ -125,7 +143,19 @@ export function TaskDetailDrawer({ task, open, onOpenChange }: Props) {
               <SheetTitle className="text-base font-semibold leading-snug">{task.title}</SheetTitle>
               <p className="text-xs text-muted-foreground mt-0.5">{project?.name}</p>
             </div>
-            <Badge variant="secondary" className="text-[10px] shrink-0">{statusLabels[task.status as TaskStatus]}</Badge>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Button
+                size="sm"
+                variant={isTracking ? 'destructive' : 'default'}
+                className="gap-1 text-xs h-7 px-2.5"
+                onClick={handleToggleTracking}
+                disabled={startWork.isPending || stopWork.isPending}
+              >
+                {isTracking ? <Square className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                {isTracking ? 'Parar' : 'Iniciar'}
+              </Button>
+              <Badge variant="secondary" className="text-[10px] shrink-0">{statusLabels[task.status as TaskStatus]}</Badge>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2 text-[11px]">

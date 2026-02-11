@@ -11,6 +11,7 @@ import {
 import { useTasks, useUpdateTask, useCreateTask, useCreateStatusEvent, useProjects, useProfiles } from '@/hooks/use-supabase-data';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/hooks/use-toast';
+import { useStartTaskWork, useStopTaskWork, useStopAllActiveSessions } from '@/hooks/use-task-timesheet';
 import { TaskDetailDrawer } from '@/components/tasks/TaskDetailDrawer';
 import { NewTaskModal, type TaskTemplateData } from '@/components/tasks/NewTaskModal';
 import { TaskTimeline } from '@/components/tasks/TaskTimeline';
@@ -77,6 +78,9 @@ export default function Tarefas() {
   const updateTask = useUpdateTask();
   const createTask = useCreateTask();
   const createStatusEvent = useCreateStatusEvent();
+  const startTaskWork = useStartTaskWork();
+  const stopTaskWork = useStopTaskWork();
+  const stopAllActive = useStopAllActiveSessions();
 
   const [view, setView] = useState<'board' | 'list' | 'timeline'>('board');
   const [selectedTask, setSelectedTask] = useState<any | null>(null);
@@ -152,6 +156,17 @@ export default function Tarefas() {
 
     updateTask.mutate(updates as { id: string } & Record<string, any>);
     createStatusEvent.mutate({ task_id: draggableId, from_status: oldStatus, to_status: newStatus, user_id: profile?.id || null });
+
+    // ── Auto-timesheet: start/stop tracking ──
+    if (newStatus === 'DOING' && oldStatus !== 'DOING') {
+      // Stop any other active sessions first, then start this one
+      stopAllActive.mutateAsync().then(() => {
+        startTaskWork.mutate({ taskId: draggableId });
+      });
+    } else if (oldStatus === 'DOING' && newStatus !== 'DOING') {
+      // Stop tracking this task
+      stopTaskWork.mutate({ taskId: draggableId, task });
+    }
 
     toast({ title: `Tarefa movida para ${statusLabels[newStatus]}`, description: `"${task?.title}"` });
   };

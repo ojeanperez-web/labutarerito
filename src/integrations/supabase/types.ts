@@ -1006,6 +1006,7 @@ export type Database = {
           id: string
           org_id: string
           project_id: string
+          task_id: string | null
           updated_at: string
           user_id: string
         }
@@ -1017,6 +1018,7 @@ export type Database = {
           id?: string
           org_id?: string
           project_id: string
+          task_id?: string | null
           updated_at?: string
           user_id: string
         }
@@ -1028,6 +1030,7 @@ export type Database = {
           id?: string
           org_id?: string
           project_id?: string
+          task_id?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -1037,6 +1040,13 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "timesheet_entries_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
             referencedColumns: ["id"]
           },
         ]
