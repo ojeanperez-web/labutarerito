@@ -144,7 +144,7 @@ export default function Obras() {
         <div className="grid flex-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 mr-4">
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Total de obras</p><p className="text-2xl font-bold">{allProjects.length}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Em execução</p><p className="text-2xl font-bold text-primary">{inProgress}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Orçamento total</p><p className="text-2xl font-bold">{formatCurrency(totalBudget)}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Orçamento total</p><p className="text-2xl font-bold truncate" title={formatCurrency(totalBudget)}>{formatCurrency(totalBudget)}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Progresso médio</p><p className="text-2xl font-bold">{avgProgress}%</p></CardContent></Card>
         </div>
         <div className="flex gap-1 rounded-md border p-1 shrink-0 self-start">
