@@ -69,6 +69,7 @@ export default function Dashboards() {
   const [filterSquad, setFilterSquad] = useState('all');
   const [filterProject, setFilterProject] = useState('all');
   const [drillUser, setDrillUser] = useState<string | null>(null);
+  const [individualUser, setIndividualUser] = useState<string>('me');
 
   // Filter squads by hierarchy scope
   const scopedSquads = squads.filter((s: any) => visibleSquadIds.includes(s.id));
@@ -282,44 +283,77 @@ export default function Dashboards() {
 
         <TabsContent value="individual" className="mt-4 space-y-4">
           {(() => {
-            const myTasks = tasks.filter((t: any) => t.owner_id === currentProfile?.id);
+            const selectedProfileId = individualUser === 'me' ? currentProfile?.id : individualUser;
+            const selectedProfile = profiles.find((p: any) => p.id === selectedProfileId);
+            const userTasks = tasks.filter((t: any) => t.owner_id === selectedProfileId);
+            const userDone = userTasks.filter((t: any) => t.status === 'DONE');
+            const userDoing = userTasks.filter((t: any) => t.status === 'DOING');
+            const userBlocked = userTasks.filter((t: any) => t.status === 'BLOCKED');
+
             return (
               <>
+                <div className="flex items-center gap-3">
+                  <Select value={individualUser} onValueChange={setIndividualUser}>
+                    <SelectTrigger className="h-8 w-[220px] text-xs"><SelectValue placeholder="Selecionar colaborador" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="me">Eu ({currentProfile?.name})</SelectItem>
+                      {scopedProfiles
+                        .filter((p: any) => p.id !== currentProfile?.id)
+                        .map((p: any) => (
+                          <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                  {selectedProfile && selectedProfile.id !== currentProfile?.id && (
+                    <span className="text-xs text-muted-foreground">
+                      {selectedProfile.email}
+                    </span>
+                  )}
+                </div>
+
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  <MetricCard label="Tarefas Concluídas" value={myTasks.filter((t: any) => t.status === 'DONE').length} icon={Target} />
-                  <MetricCard label="Em andamento" value={myTasks.filter((t: any) => t.status === 'DOING').length} icon={Clock} />
-                  <MetricCard label="Bloqueadas" value={myTasks.filter((t: any) => t.status === 'BLOCKED').length} icon={AlertTriangle} />
-                  <MetricCard label="Total" value={myTasks.length} icon={BarChart3} />
+                  <MetricCard label="Concluídas" value={userDone.length} icon={Target} />
+                  <MetricCard label="Em andamento" value={userDoing.length} icon={Clock} />
+                  <MetricCard label="Bloqueadas" value={userBlocked.length} icon={AlertTriangle} />
+                  <MetricCard label="Total" value={userTasks.length} icon={BarChart3} />
                 </div>
                 <Card>
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-display">Minhas Tarefas</CardTitle>
+                    <CardTitle className="text-sm font-display">
+                      Tarefas — {selectedProfile?.name || 'Colaborador'}
+                    </CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="rounded-lg border overflow-auto">
-                      <table className="w-full text-sm">
-                        <thead>
-                          <tr className="border-b bg-muted/50">
-                            <th className="text-left p-3 font-medium text-muted-foreground">Tarefa</th>
-                            <th className="text-left p-3 font-medium text-muted-foreground">Status</th>
-                            <th className="text-left p-3 font-medium text-muted-foreground">Prazo</th>
-                            <th className="text-left p-3 font-medium text-muted-foreground">Est. vs Real</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {myTasks.map((task: any) => (
-                            <tr key={task.id} className="border-b hover:bg-muted/30">
-                              <td className="p-3 font-medium">{task.title}</td>
-                              <td className="p-3"><Badge variant="secondary" className="text-[10px]">{task.status}</Badge></td>
-                              <td className="p-3 text-muted-foreground">{task.due_date ? new Date(task.due_date).toLocaleDateString('pt-BR') : '—'}</td>
-                              <td className="p-3 text-muted-foreground">
-                                {task.estimate_minutes ? `${Math.round(task.estimate_minutes / 60)}h` : '—'} / {task.actual_minutes ? `${Math.round(task.actual_minutes / 60)}h` : '—'}
-                              </td>
+                    {userTasks.length === 0 ? (
+                      <p className="text-sm text-muted-foreground py-4 text-center">Nenhuma tarefa encontrada para este colaborador.</p>
+                    ) : (
+                      <div className="rounded-lg border overflow-auto">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="border-b bg-muted/50">
+                              <th className="text-left p-3 font-medium text-muted-foreground">Tarefa</th>
+                              <th className="text-left p-3 font-medium text-muted-foreground">Status</th>
+                              <th className="text-left p-3 font-medium text-muted-foreground">Prioridade</th>
+                              <th className="text-left p-3 font-medium text-muted-foreground">Prazo</th>
+                              <th className="text-left p-3 font-medium text-muted-foreground">Est. vs Real</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                          </thead>
+                          <tbody>
+                            {userTasks.map((task: any) => (
+                              <tr key={task.id} className="border-b hover:bg-muted/30">
+                                <td className="p-3 font-medium">{task.title}</td>
+                                <td className="p-3"><Badge variant="secondary" className="text-[10px]">{task.status}</Badge></td>
+                                <td className="p-3 text-muted-foreground">{task.priority}</td>
+                                <td className="p-3 text-muted-foreground">{task.due_date ? new Date(task.due_date).toLocaleDateString('pt-BR') : '—'}</td>
+                                <td className="p-3 text-muted-foreground">
+                                  {task.estimate_minutes ? `${Math.round(task.estimate_minutes / 60)}h` : '—'} / {task.actual_minutes ? `${Math.round(task.actual_minutes / 60)}h` : '—'}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               </>
