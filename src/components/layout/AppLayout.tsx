@@ -1,27 +1,12 @@
 import { SidebarProvider, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
 import AppSidebar from './AppSidebar';
-import { Outlet, Navigate } from 'react-router-dom';
-import { Bell, Loader2 } from 'lucide-react';
+import { Outlet } from 'react-router-dom';
+import { Bell } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { mockNotifications } from '@/data/mock-data';
-import { useAuth } from '@/contexts/AuthContext';
 
 export default function AppLayout() {
-  const { isAuthenticated, isLoading } = useAuth();
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
-
-  if (!isAuthenticated) {
-    return <Navigate to="/auth" replace />;
-  }
-
   const unread = mockNotifications.filter(n => !n.is_read).length;
 
   return (
