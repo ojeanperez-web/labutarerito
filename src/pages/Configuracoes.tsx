@@ -6,7 +6,9 @@ import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { useAuth } from '@/contexts/AuthContext';
+import TeamManagement from '@/components/settings/TeamManagement';
 
 export default function Configuracoes() {
   const { role } = useAuth();
@@ -20,15 +22,8 @@ export default function Configuracoes() {
   const [quietHoursEnabled, setQuietHoursEnabled] = useState(false);
   const [meetingMode, setMeetingMode] = useState(false);
 
-  return (
-    <div className="space-y-6 max-w-3xl mx-auto">
-      <div>
-        <h1 className="text-2xl font-display font-bold flex items-center gap-2">
-          <Settings className="h-6 w-6" /> Configurações
-        </h1>
-        <p className="text-sm text-muted-foreground">Personalize sua experiência no Rito Flow.</p>
-      </div>
-
+  const settingsContent = (
+    <>
       {/* Quem vê o quê? */}
       <Card className="border-primary/20 bg-primary/[0.02]">
         <CardHeader>
@@ -112,6 +107,34 @@ export default function Configuracoes() {
           </div>
         </CardContent>
       </Card>
+    </>
+  );
+
+  return (
+    <div className="space-y-6 max-w-3xl mx-auto">
+      <div>
+        <h1 className="text-2xl font-display font-bold flex items-center gap-2">
+          <Settings className="h-6 w-6" /> Configurações
+        </h1>
+        <p className="text-sm text-muted-foreground">Personalize sua experiência no Rito Flow.</p>
+      </div>
+
+      {isAdmin ? (
+        <Tabs defaultValue="geral">
+          <TabsList>
+            <TabsTrigger value="geral">Geral</TabsTrigger>
+            <TabsTrigger value="equipes">Equipes</TabsTrigger>
+          </TabsList>
+          <TabsContent value="geral" className="mt-4 space-y-6">
+            {settingsContent}
+          </TabsContent>
+          <TabsContent value="equipes" className="mt-4">
+            <TeamManagement />
+          </TabsContent>
+        </Tabs>
+      ) : (
+        <div className="space-y-6">{settingsContent}</div>
+      )}
     </div>
   );
 }

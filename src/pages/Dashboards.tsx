@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/select';
 import { useTasks, useSquads, useProjects, useProfiles, useHelpRequests } from '@/hooks/use-supabase-data';
 import { useAuth } from '@/contexts/AuthContext';
+import { useHierarchyScope } from '@/hooks/use-hierarchy-scope';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, LineChart, Line } from 'recharts';
 
 function MetricCard({ label, value, sub, icon: Icon, tooltip }: {
@@ -62,13 +63,23 @@ export default function Dashboards() {
   const { data: profiles = [] } = useProfiles();
   const { data: helpRequests = [] } = useHelpRequests();
   const { profile: currentProfile } = useAuth();
+  const { visibleUserIds, visibleSquadIds, isLoading: scopeLoading } = useHierarchyScope();
 
   const [tab, setTab] = useState('squad');
   const [filterSquad, setFilterSquad] = useState('all');
   const [filterProject, setFilterProject] = useState('all');
   const [drillUser, setDrillUser] = useState<string | null>(null);
 
+  // Filter squads by hierarchy scope
+  const scopedSquads = squads.filter((s: any) => visibleSquadIds.includes(s.id));
+
+  // Filter profiles by visible user ids
+  const scopedProfiles = profiles.filter((p: any) => visibleUserIds.includes(p.user_id));
+
   const filteredTasks = tasks.filter((t: any) => {
+    // Only show tasks from visible users
+    const ownerProfile = profiles.find((p: any) => p.id === t.owner_id);
+    if (ownerProfile && !visibleUserIds.includes(ownerProfile.user_id)) return false;
     if (filterSquad !== 'all' && t.squad_id !== filterSquad) return false;
     if (filterProject !== 'all' && t.project_id !== filterProject) return false;
     return true;
@@ -78,8 +89,8 @@ export default function Dashboards() {
   const blockedTasks = filteredTasks.filter((t: any) => t.status === 'BLOCKED');
   const openHelp = helpRequests.filter((h: any) => h.status !== 'RESOLVED');
 
-  // All collaborator profiles
-  const squadMembers = profiles.filter((p: any) => {
+  // All collaborator profiles filtered by scope
+  const squadMembers = scopedProfiles.filter((p: any) => {
     if (filterSquad !== 'all') return p.squad_id === filterSquad;
     return true;
   });
@@ -100,7 +111,7 @@ export default function Dashboards() {
           <SelectTrigger className="h-8 w-[150px] text-xs"><SelectValue placeholder="Squad" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todos squads</SelectItem>
-            {squads.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+            {scopedSquads.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={filterProject} onValueChange={setFilterProject}>
