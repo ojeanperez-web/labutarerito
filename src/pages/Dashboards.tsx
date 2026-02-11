@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BarChart3, Users, TrendingUp, Clock, AlertTriangle, Target, HelpCircle, Info, ArrowLeft } from 'lucide-react';
+import { BarChart3, Users, TrendingUp, Clock, AlertTriangle, Target, HelpCircle, Info, ArrowLeft, ExternalLink } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import { useTasks, useSquads, useProjects, useProfiles, useHelpRequests } from '
 import { useAuth } from '@/contexts/AuthContext';
 import { useHierarchyScope } from '@/hooks/use-hierarchy-scope';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, LineChart, Line } from 'recharts';
+import { TaskDetailDrawer } from '@/components/tasks/TaskDetailDrawer';
 
 function MetricCard({ label, value, sub, icon: Icon, tooltip }: {
   label: string; value: string | number; sub?: string; icon: any; tooltip?: string;
@@ -70,6 +71,7 @@ export default function Dashboards() {
   const [filterProject, setFilterProject] = useState('all');
   const [drillUser, setDrillUser] = useState<string | null>(null);
   const [individualUser, setIndividualUser] = useState<string>('me');
+  const [selectedTask, setSelectedTask] = useState<any>(null);
 
   // Filter squads by hierarchy scope
   const scopedSquads = squads.filter((s: any) => visibleSquadIds.includes(s.id));
@@ -156,8 +158,8 @@ export default function Dashboards() {
                   </thead>
                   <tbody>
                     {drillUserTasks.map((task: any) => (
-                      <tr key={task.id} className="border-b hover:bg-muted/30">
-                        <td className="p-3 font-medium">{task.title}</td>
+                      <tr key={task.id} className="border-b hover:bg-muted/30 cursor-pointer" onClick={() => setSelectedTask(task)}>
+                        <td className="p-3 font-medium text-primary hover:underline">{task.title}</td>
                         <td className="p-3"><Badge variant="secondary" className="text-[10px]">{task.status}</Badge></td>
                         <td className="p-3 text-muted-foreground">{task.priority}</td>
                         <td className="p-3 text-muted-foreground">{task.due_date ? new Date(task.due_date).toLocaleDateString('pt-BR') : '—'}</td>
@@ -340,8 +342,8 @@ export default function Dashboards() {
                           </thead>
                           <tbody>
                             {userTasks.map((task: any) => (
-                              <tr key={task.id} className="border-b hover:bg-muted/30">
-                                <td className="p-3 font-medium">{task.title}</td>
+                              <tr key={task.id} className="border-b hover:bg-muted/30 cursor-pointer" onClick={() => setSelectedTask(task)}>
+                                <td className="p-3 font-medium text-primary hover:underline">{task.title}</td>
                                 <td className="p-3"><Badge variant="secondary" className="text-[10px]">{task.status}</Badge></td>
                                 <td className="p-3 text-muted-foreground">{task.priority}</td>
                                 <td className="p-3 text-muted-foreground">{task.due_date ? new Date(task.due_date).toLocaleDateString('pt-BR') : '—'}</td>
@@ -361,6 +363,12 @@ export default function Dashboards() {
           })()}
         </TabsContent>
       </Tabs>
+
+      <TaskDetailDrawer
+        task={selectedTask}
+        open={!!selectedTask}
+        onOpenChange={(open) => !open && setSelectedTask(null)}
+      />
     </div>
   );
 }
