@@ -1,108 +1,122 @@
 
 
-## Reposicionar o Rito Flow para Escritorios de Engenharia e Incorporadoras
+## Gestao Hierarquica - Niveis de Visibilidade e Gestao de Squads
 
-Baseado na referencia do FlowUp e nas necessidades reais de escritorios de engenharia e incorporadoras, vamos expandir significativamente a ferramenta mantendo o diferencial de bem-estar.
+### Contexto Atual
 
----
+- Ja existe a tabela `user_roles` com os roles: DIRECTOR, MANAGER, COORDINATOR, COLLABORATOR, HR_SST
+- Ja existe a tabela `squads` (com `director_id`, `manager_id`) e `squad_members`, porem ambas estao vazias
+- A tabela `profiles` tem `manager_id` e `squad_id`, mas estao nulos para o usuario atual
+- Os dashboards e queries hoje nao filtram dados por hierarquia -- mostram tudo para todos
+- A funcao `get_user_role()` e `has_role()` ja existem como security definer functions
 
-### 1. Reformular a Home (`src/pages/Home.tsx`)
+### O Que Sera Implementado
 
-Reescrever a landing page com foco no publico de engenharia/incorporacao, inspirado no FlowUp:
+#### 1. Pagina de Gestao de Equipes (nova rota `/configuracoes/equipes` ou seção dentro de Configuracoes)
 
-**Nova estrutura de secoes:**
-- **Hero**: "Gestao inteligente para quem constroi." — foco em obras, cronogramas, equipes e bem-estar
-- **Dores (Sem vs Com Rito Flow)**: secao comparativa mostrando problemas reais (cronogramas confusos, custo real das obras descontrolado, equipes sem visibilidade, retrabalho por falhas de comunicacao) vs solucoes do Rito Flow
-- **Funcionalidades expandidas** (grid de 8-10 cards):
-  - Cronogramas visuais (Kanban + Timeline por obra)
-  - Gestao de obras e projetos simultaneos
-  - Controle de horas por equipe e frente de trabalho
-  - Medicoes e controle financeiro
-  - Dashboards de produtividade e margem por obra
-  - Templates prontos por departamento
-  - Bem-estar e check-in emocional (diferencial)
-  - NR-1 e conformidade legal
-  - Gestao de equipes em campo e escritorio
-  - Relatorios para stakeholders
-- **Areas atendidas** (manter e refinar os 8 departamentos existentes com exemplos mais ricos)
-- **Manifesto** atualizado: foco em "a ferramenta que entende que quem constroi precisa de clareza, ritmo e cuidado"
-- **Footer** com CTA
+Visivel apenas para DIRECTOR e MANAGER. Permitira:
 
-### 2. Expandir Features na Sidebar (`src/components/layout/AppSidebar.tsx`)
+- **Criar / editar squads**: nome, selecionar diretor e gerente responsaveis
+- **Adicionar / remover membros**: atribuir colaboradores a squads via `squad_members`
+- **Definir manager_id no profile**: vincular cada colaborador ao seu coordenador/gerente direto
+- **Alterar role de usuarios**: promover/rebaixar (somente DIRECTOR pode alterar roles)
 
-Adicionar novas rotas no menu lateral:
-- **Obras/Projetos** (icone Building2) — visao centralizada de projetos/obras
-- **Financeiro** (icone DollarSign) — medicoes, custos, margem
-- **Timesheet** (icone Clock) — controle de horas por equipe
+#### 2. Funcao de Escopo Hierarquico (banco de dados)
 
-### 3. Criar pagina Obras/Projetos (`src/pages/Obras.tsx`)
+Criar uma funcao `get_visible_user_ids(user_id)` que retorna os IDs dos usuarios visiveis para determinado papel:
 
-Pagina central para gerenciar obras e projetos:
-- Lista de obras/projetos com status (Em planejamento, Em execucao, Concluida, Paralisada)
-- Card por obra mostrando: nome, endereco/localizacao, etapa atual, progresso (%), responsavel, prazo
-- Filtros por status e responsavel
-- Modal de criacao de novo projeto/obra
-- Ao clicar numa obra, exibir detalhes com abas: Tarefas vinculadas, Cronograma, Equipe, Documentos
+- **DIRECTOR**: todos os usuarios da org
+- **MANAGER**: membros dos squads onde ele e manager
+- **COORDINATOR**: usuarios onde `profiles.manager_id` aponta para ele
+- **COLLABORATOR**: apenas ele mesmo
 
-### 4. Criar pagina Financeiro (`src/pages/Financeiro.tsx`)
+#### 3. Hook `useHierarchyScope` (frontend)
 
-Visao financeira por obra:
-- Cards resumo: Orcamento total, Realizado, Saldo, Margem (%)
-- Tabela de medicoes com status (Pendente, Enviada, Aprovada, Paga)
-- Filtro por obra/projeto
-- Modal para registrar nova medicao (periodo, etapas medidas, valor, documentos)
-- Grafico de orcado vs realizado por obra
+Um hook React que:
+- Carrega o role do usuario atual
+- Carrega os squads e membros relevantes
+- Retorna uma lista de `user_ids` visiveis e `squad_ids` visiveis
+- Sera usado como filtro nos dashboards, tarefas e metricas
 
-### 5. Criar pagina Timesheet (`src/pages/Timesheet.tsx`)
+#### 4. Adaptar Dashboards com Escopo
 
-Controle de horas de trabalho:
-- Registro de horas por dia, por obra/projeto e por atividade
-- Visao semanal tipo planilha
-- Totalizadores: horas na semana, horas por obra, horas por colaborador
-- Para lideres: visao consolidada da equipe
+- O filtro de squad mostrara apenas squads que o usuario tem permissao de ver
+- A listagem de membros mostrara apenas colaboradores no escopo
+- Metricas (throughput, cycle time, etc.) serao calculadas apenas sobre tarefas dos usuarios no escopo
 
-### 6. Expandir Templates (`src/components/tasks/TaskTemplates.tsx`)
+#### 5. Adaptar Queries de Dados
 
-Adicionar templates mais especificos para o dia-a-dia de engenharia:
-- **Arquitetura**: Analise de viabilidade, Aprovacao em prefeitura, Projeto de interiores
-- **Engenharia**: Dimensionamento estrutural, Memorial de calculo, Acompanhamento de concretagem
-- **Edificacoes**: Diario de obra, Medicao fisica, Comissionamento de sistemas
-- **Compras**: Mapa comparativo de precos, Qualificacao de fornecedor
-- **Financeiro**: Fluxo de caixa da obra, Reajuste contratual
-- **Projetos**: Plano de ataque, Reuniao de kick-off
+Hooks como `useTasks`, `useProfiles`, `useHelpRequests` receberao filtros opcionais de escopo:
+- Filtrar `tasks` por `owner_id IN visibleUserIds`
+- Filtrar `profiles` por hierarquia
+- Filtrar `help_requests`, `focus_sessions` pelo escopo
 
-### 7. Atualizar Roteamento (`src/App.tsx`)
+#### 6. Atualizar RLS Policies (onde necessario)
 
-Adicionar novas rotas protegidas:
-- `/obras` -> Obras
-- `/financeiro` -> Financeiro
-- `/timesheet` -> Timesheet
-
-### 8. Atualizar Types (`src/types/index.ts`)
-
-Adicionar novos tipos:
-- `ProjectStatus`: 'PLANNING' | 'IN_PROGRESS' | 'COMPLETED' | 'ON_HOLD'
-- `MeasurementStatus`: 'PENDING' | 'SUBMITTED' | 'APPROVED' | 'PAID'
-- Expandir `Project` com campos: `address`, `status`, `budget`, `start_date`, `end_date`, `progress_percent`, `client_name`
-- Interface `Measurement`: id, project_id, period, value, status, items, created_at
-- Interface `TimesheetEntry`: id, user_id, project_id, date, hours, activity_description
+Alguns ajustes de RLS para reforcar o escopo no backend:
+- `daily_checkins` / `daily_checkouts`: manter privados (apenas o proprio usuario)
+- `tasks`: SELECT ja e aberto, o filtro sera no frontend + hook
+- `timesheet_entries`: adicionar visibilidade para manager/coordinator dos membros do squad
 
 ---
 
-### Resumo de arquivos
+### Detalhes Tecnicos
 
-**Criados:**
-- `src/pages/Obras.tsx`
-- `src/pages/Financeiro.tsx`
-- `src/pages/Timesheet.tsx`
+**Migracao SQL:**
 
-**Modificados:**
-- `src/pages/Home.tsx` — reformulacao completa da landing page
-- `src/App.tsx` — 3 novas rotas
-- `src/components/layout/AppSidebar.tsx` — 3 novos itens no menu
-- `src/components/tasks/TaskTemplates.tsx` — ~12 templates adicionais
-- `src/types/index.ts` — novos tipos e interfaces
+```sql
+-- Funcao para obter IDs visiveis por hierarquia
+CREATE OR REPLACE FUNCTION public.get_visible_user_ids(_user_id uuid)
+RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = 'public'
+AS $$
+  -- Se DIRECTOR: todos
+  SELECT p.user_id FROM profiles p
+  WHERE get_user_role(_user_id) = 'DIRECTOR'
+  UNION
+  -- Se MANAGER: membros dos squads que gerencia
+  SELECT sm.user_id FROM squad_members sm
+  JOIN squads s ON s.id = sm.squad_id
+  WHERE s.manager_id = _user_id
+    AND get_user_role(_user_id) = 'MANAGER'
+  UNION
+  -- Se COORDINATOR: subordinados diretos
+  SELECT p.user_id FROM profiles p
+  WHERE p.manager_id = (SELECT id FROM profiles WHERE user_id = _user_id)
+    AND get_user_role(_user_id) = 'COORDINATOR'
+  UNION
+  -- Sempre ve a si mesmo
+  SELECT _user_id
+$$;
+```
 
-**Nao modificados (backend):**
-- Nenhuma migracao de banco neste momento — as novas paginas usarao as tabelas `projects` e `tasks` existentes, com dados mockados localmente para campos ainda nao presentes no banco. Migracoes podem ser feitas em um passo seguinte.
+**Novas paginas/componentes:**
+
+- `src/components/settings/TeamManagement.tsx` -- CRUD de squads e membros
+- `src/hooks/use-hierarchy-scope.ts` -- hook que retorna escopo visivel
+
+**Hooks modificados:**
+
+- `useSquads` -- filtrar por squads do escopo
+- `useProfiles` -- filtrar por usuarios visiveis
+- `Dashboards.tsx` -- usar escopo para metricas
+
+**Novos hooks de mutacao:**
+
+- `useCreateSquad`, `useUpdateSquad`
+- `useAddSquadMember`, `useRemoveSquadMember`
+- `useUpdateUserRole` (somente DIRECTOR)
+- `useUpdateProfile` (para definir `manager_id`)
+
+**RLS adicionais:**
+
+- `user_roles` INSERT: permitir DIRECTOR inserir/atualizar roles
+- `squad_members` INSERT/DELETE: permitir DIRECTOR e MANAGER
+- `squads` INSERT/UPDATE: ja existem policies adequadas
+
+**Configuracoes page:**
+
+- Adicionar aba/secao "Equipes" dentro de Configuracoes (visivel para DIRECTOR/MANAGER)
+- Listar squads com membros, permitir edicao inline
 
