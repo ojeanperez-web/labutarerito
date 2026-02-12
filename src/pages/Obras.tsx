@@ -22,16 +22,16 @@ import ProjectPhasesManager from '@/components/obras/ProjectPhasesManager';
 import { useToast } from '@/hooks/use-toast';
 import type { ProjectStatus } from '@/types';
 
-const statusConfig: Record<ProjectStatus, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline'; icon: React.ElementType }> = {
-  MARKET_RESEARCH: { label: 'Pesquisa de Mercado', variant: 'outline', icon: TrendingUp },
-  FEASIBILITY_STUDY: { label: 'Estudo de Viabilidade', variant: 'outline', icon: BarChart3 },
-  MUNICIPAL_APPROVAL: { label: 'Aprovação Municipal', variant: 'outline', icon: Landmark },
-  STATE_APPROVAL: { label: 'Aprovação Estadual', variant: 'outline', icon: ScrollText },
-  INCORPORATION: { label: 'Incorporação', variant: 'secondary', icon: FileCheck },
-  PLANNING: { label: 'Planejamento', variant: 'outline', icon: ClipboardList },
-  IN_PROGRESS: { label: 'Em Obra', variant: 'default', icon: HardHat },
-  ON_HOLD: { label: 'Paralisada', variant: 'destructive', icon: PauseCircle },
-  COMPLETED: { label: 'Concluída', variant: 'secondary', icon: CheckCircle2 },
+const statusConfig: Record<ProjectStatus, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline'; icon: React.ElementType; iconColor: string; gradient: string; borderColor: string; ringColor: string }> = {
+  MARKET_RESEARCH: { label: 'Pesquisa de Mercado', variant: 'outline', icon: TrendingUp, iconColor: 'text-indigo-500', gradient: 'from-indigo-500/10 to-indigo-500/5', borderColor: 'border-t-indigo-500', ringColor: 'ring-indigo-500' },
+  FEASIBILITY_STUDY: { label: 'Estudo de Viabilidade', variant: 'outline', icon: BarChart3, iconColor: 'text-violet-500', gradient: 'from-violet-500/10 to-violet-500/5', borderColor: 'border-t-violet-500', ringColor: 'ring-violet-500' },
+  MUNICIPAL_APPROVAL: { label: 'Aprovação Municipal', variant: 'outline', icon: Landmark, iconColor: 'text-amber-500', gradient: 'from-amber-500/10 to-amber-500/5', borderColor: 'border-t-amber-500', ringColor: 'ring-amber-500' },
+  STATE_APPROVAL: { label: 'Aprovação Estadual', variant: 'outline', icon: ScrollText, iconColor: 'text-orange-500', gradient: 'from-orange-500/10 to-orange-500/5', borderColor: 'border-t-orange-500', ringColor: 'ring-orange-500' },
+  INCORPORATION: { label: 'Incorporação', variant: 'secondary', icon: FileCheck, iconColor: 'text-cyan-500', gradient: 'from-cyan-500/10 to-cyan-500/5', borderColor: 'border-t-cyan-500', ringColor: 'ring-cyan-500' },
+  PLANNING: { label: 'Planejamento', variant: 'outline', icon: ClipboardList, iconColor: 'text-blue-500', gradient: 'from-blue-500/10 to-blue-500/5', borderColor: 'border-t-blue-500', ringColor: 'ring-blue-500' },
+  IN_PROGRESS: { label: 'Em Obra', variant: 'default', icon: HardHat, iconColor: 'text-emerald-500', gradient: 'from-emerald-500/10 to-emerald-500/5', borderColor: 'border-t-emerald-500', ringColor: 'ring-emerald-500' },
+  ON_HOLD: { label: 'Paralisada', variant: 'destructive', icon: PauseCircle, iconColor: 'text-red-500', gradient: 'from-red-500/10 to-red-500/5', borderColor: 'border-t-red-500', ringColor: 'ring-red-500' },
+  COMPLETED: { label: 'Concluída', variant: 'secondary', icon: CheckCircle2, iconColor: 'text-green-500', gradient: 'from-green-500/10 to-green-500/5', borderColor: 'border-t-green-500', ringColor: 'ring-green-500' },
 };
 
 const pipelineOrder: ProjectStatus[] = [
@@ -157,11 +157,11 @@ export default function Obras() {
           return (
             <Card
               key={status}
-              className={`cursor-pointer transition-all hover:shadow-md ${isActive ? 'ring-2 ring-primary shadow-md' : ''}`}
+              className={`cursor-pointer transition-all hover:shadow-md bg-gradient-to-br ${cfg.gradient} border-t-2 ${cfg.borderColor} ${isActive ? `ring-2 ${cfg.ringColor} shadow-md` : ''}`}
               onClick={() => setStatusFilter(isActive ? 'all' : status)}
             >
               <CardContent className="flex flex-col items-center gap-1.5 p-3 text-center">
-                <Icon className={`h-5 w-5 ${count > 0 ? 'text-primary' : 'text-muted-foreground'}`} />
+                <Icon className={`h-5 w-5 ${count > 0 ? cfg.iconColor : 'text-muted-foreground/50'}`} />
                 <span className="text-2xl font-bold">{count}</span>
                 <span className="text-[10px] leading-tight text-muted-foreground">{cfg.label}</span>
               </CardContent>
