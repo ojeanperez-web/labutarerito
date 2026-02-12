@@ -1,9 +1,10 @@
 import {
   Calendar, CheckSquare, LayoutDashboard, Activity, Shield, Settings, Sun, Moon, ChevronUp, LogOut,
-  Building2, DollarSign, Clock,
+  Building2, DollarSign, Clock, Flame,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { useRito } from '@/contexts/RitoContext';
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent,
   SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarSeparator,
@@ -37,6 +38,7 @@ const roleLabels: Record<AppRole, string> = {
 
 export default function AppSidebar() {
   const { profile, role, signOut } = useAuth();
+  const { isRitoOpen } = useRito();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -61,10 +63,16 @@ export default function AppSidebar() {
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
             <span className="text-sm font-bold text-primary-foreground">R</span>
           </div>
-          <div>
+          <div className="flex-1">
             <h2 className="text-sm font-display font-bold text-sidebar-foreground">Rito Flow</h2>
             <p className="text-[10px] text-muted-foreground leading-tight">Clareza para entregar.</p>
           </div>
+          {isRitoOpen && (
+            <div className="flex items-center gap-1 rounded-full bg-accent/20 px-2 py-0.5 animate-pulse">
+              <Flame className="h-3.5 w-3.5 text-accent" />
+              <span className="text-[10px] font-semibold text-accent">Rito</span>
+            </div>
+          )}
         </div>
       </SidebarHeader>
 
