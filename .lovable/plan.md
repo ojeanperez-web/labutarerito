@@ -1,69 +1,80 @@
 
-# Cores e Gradientes no Pipeline Dashboard
+
+# Dados Mockup para Testes Completos
 
 ## Objetivo
-Dar identidade visual unica a cada fase do pipeline com cores distintas, gradientes sutis e icones mais expressivos nos cards do dashboard.
+Popular o banco de dados com dados realistas de orcamento, diversificar os status dos projetos no pipeline, e garantir que etapas e tarefas estejam bem distribuidos para testar todas as funcionalidades.
 
-## Mudancas
+## 1. Diversificar Status dos Projetos
 
-### 1. Expandir `statusConfig` com cores por fase
-Adicionar um campo `color` (classe Tailwind) a cada status para usar como cor de fundo/gradiente no card do pipeline:
+Redistribuir os 9 projetos existentes para cobrir todas as fases do pipeline:
 
-| Status | Cor | Gradiente |
+| Projeto | Status Atual | Novo Status |
 |---|---|---|
-| MARKET_RESEARCH | Indigo | from-indigo-500/10 to-indigo-500/5 |
-| FEASIBILITY_STUDY | Violet | from-violet-500/10 to-violet-500/5 |
-| MUNICIPAL_APPROVAL | Amber | from-amber-500/10 to-amber-500/5 |
-| STATE_APPROVAL | Orange | from-orange-500/10 to-orange-500/5 |
-| INCORPORATION | Cyan | from-cyan-500/10 to-cyan-500/5 |
-| PLANNING | Blue | from-blue-500/10 to-blue-500/5 |
-| IN_PROGRESS | Emerald | from-emerald-500/10 to-emerald-500/5 |
-| ON_HOLD | Red | from-red-500/10 to-red-500/5 |
-| COMPLETED | Green | from-green-500/10 to-green-500/5 |
+| Teste Pipeline - Pesquisa de Mercado | MARKET_RESEARCH | MARKET_RESEARCH (manter) |
+| Centro Empresarial Norte | PLANNING | FEASIBILITY_STUDY |
+| Galpao Logistico GLP-7 | PLANNING | MUNICIPAL_APPROVAL |
+| Residencial Monte Verde | ON_HOLD | STATE_APPROVAL |
+| Edificio Solaris | IN_PROGRESS | INCORPORATION |
+| Residencial Aurora | IN_PROGRESS | IN_PROGRESS (manter) |
+| Parque das Aguas | IN_PROGRESS | PLANNING |
+| Vila dos Ipes | IN_PROGRESS | IN_PROGRESS (manter) |
+| Retrofit Ed. Patriarca | COMPLETED | COMPLETED (manter) |
 
-### 2. Atualizar os cards do Pipeline Dashboard
-Cada card recebe:
-- **Fundo com gradiente sutil** usando `bg-gradient-to-br` com as cores da fase
-- **Icone colorido** usando a cor especifica da fase (ex: `text-indigo-500`) em vez do generico `text-primary`
-- **Barra superior colorida** — uma borda superior fina (`border-t-2`) com a cor da fase para reforcar a identidade
-- **Hover mais expressivo** com aumento do gradiente e sombra colorida sutil
-- **Card ativo** (filtrado) com ring na cor da fase em vez do generico `ring-primary`
+Atualizar tambem o budget do "Teste Pipeline" de 0 para R$ 22.000.000 e preencher nome do cliente.
 
-### 3. Arquivo alterado
-Apenas `src/pages/Obras.tsx`:
-- Expandir o tipo de `statusConfig` para incluir `iconColor` (classe de cor do icone) e `gradientClass` (classes do gradiente)
-- Atualizar o bloco de renderizacao dos cards do pipeline (linhas 151-170) para aplicar as novas classes
-- Nenhum novo arquivo, nenhuma dependencia adicional
+## 2. Itens de Orcamento (budget_items)
 
-### Detalhes tecnicos
+Inserir itens de orcamento para os projetos principais, com categorias tipicas de construcao civil:
 
-O `statusConfig` passara a ter este formato:
-```typescript
-const statusConfig = {
-  MARKET_RESEARCH: {
-    label: 'Pesquisa de Mercado',
-    variant: 'outline',
-    icon: TrendingUp,
-    iconColor: 'text-indigo-500',
-    gradient: 'from-indigo-500/10 to-indigo-500/5',
-    borderColor: 'border-t-indigo-500',
-    ringColor: 'ring-indigo-500',
-  },
-  // ... demais status
-};
-```
+**Categorias**: Terreno, Fundacao, Estrutura, Alvenaria, Instalacoes Eletricas, Instalacoes Hidraulicas, Acabamento, Paisagismo, Projetos/Aprovacoes, Mao de Obra
 
-O card do pipeline sera renderizado assim:
-```tsx
-<Card
-  className={`cursor-pointer transition-all hover:shadow-md bg-gradient-to-br ${cfg.gradient}
-    ${isActive ? `ring-2 ${cfg.ringColor} shadow-md` : ''}
-    border-t-2 ${cfg.borderColor}`}
->
-  <CardContent className="flex flex-col items-center gap-1.5 p-3 text-center">
-    <Icon className={`h-5 w-5 ${count > 0 ? cfg.iconColor : 'text-muted-foreground/50'}`} />
-    <span className="text-2xl font-bold">{count}</span>
-    <span className="text-[10px] leading-tight text-muted-foreground">{cfg.label}</span>
-  </CardContent>
-</Card>
-```
+Para cada projeto em obra ou concluido (Aurora, Vila dos Ipes, Patriarca), inserir ~8 itens com valores planejados e reais (alguns acima, alguns abaixo do planejado para testar o semaforo).
+
+Para projetos em fases anteriores (Solaris, Monte Verde, Centro Empresarial), inserir 3-4 itens com apenas valores planejados (actual = 0).
+
+Total: ~40 itens de orcamento.
+
+Exemplo para Residencial Aurora (budget R$ 45M):
+- Terreno: planejado 8M, real 8.2M
+- Fundacao: planejado 4.5M, real 5.1M (acima de 10% - amarelo)
+- Estrutura: planejado 12M, real 10.8M
+- Alvenaria: planejado 5M, real 4.6M
+- Inst. Eletricas: planejado 3M, real 2.8M
+- Inst. Hidraulicas: planejado 2.5M, real 2.3M
+- Acabamento: planejado 6M, real 3.2M (em andamento)
+- Mao de Obra: planejado 4M, real 4.9M (acima 20% - vermelho)
+
+## 3. Etapas (project_phases)
+
+Projetos que ja possuem etapas: Aurora (6), Solaris (6), Vila dos Ipes (5), Parque das Aguas (ja tem algumas).
+
+Adicionar etapas para projetos que nao tem:
+- Centro Empresarial Norte: Estudo de Solo, Projeto Arquitetonico, Aprovacoes
+- Galpao Logistico: Terraplanagem, Estrutura Metalica, Cobertura, Piso Industrial
+- Residencial Monte Verde: Fundacao, Estrutura, Alvenaria, Instalacoes, Acabamento
+- Retrofit Patriarca: Demolicao, Reforco Estrutural, Instalacoes, Acabamento (todas 100%)
+
+Atualizar progress_percent e datas das etapas existentes para refletir progresso realista.
+
+## 4. Mais Tarefas
+
+Adicionar ~10 novas tarefas distribuidas entre projetos em diferentes fases, com owners variados entre os profiles existentes.
+
+## Detalhes Tecnicos
+
+### Arquivos alterados
+Nenhum arquivo de codigo sera alterado. Todas as mudancas sao via SQL (migracao no banco).
+
+### SQL a executar
+
+Uma unica migracao SQL contendo:
+
+1. **UPDATE projects** - alterar status e dados de 5 projetos
+2. **INSERT INTO budget_items** - ~40 registros com planned_value e actual_value
+3. **INSERT INTO project_phases** - ~15 novas etapas com datas e progresso
+4. **UPDATE project_phases** - atualizar progresso e datas das etapas existentes
+5. **INSERT INTO tasks** - ~10 novas tarefas vinculadas a projetos
+
+Todos os INSERTs usarao os IDs existentes de projetos e profiles para manter a integridade referencial.
+
