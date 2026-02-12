@@ -1,9 +1,10 @@
 import { useCallback } from 'react';
-import { Play, Pause, Coffee, Sun, Moon, Clock } from 'lucide-react';
+import { Coffee, Sun, Moon } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
+import FocusTimer from '@/components/wellbeing/FocusTimer';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRito } from '@/contexts/RitoContext';
 import { useMyTasks, useCreateCheckin, useCreateCheckout } from '@/hooks/use-supabase-data';
@@ -21,14 +22,11 @@ export default function MeuDia() {
   const { data: myTasks = [], isLoading } = useMyTasks();
   const createCheckin = useCreateCheckin();
   const createCheckout = useCreateCheckout();
-  const { isRitoOpen, openRito, closeRito, workedTasks } = useRito();
+  const { isRitoOpen, openRito, closeRito, workedTasks, focusMinutesAccumulated, focusSessionsCount, addFocusSession } = useRito();
 
   const [checkinOpen, setCheckinOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [inactivityOpen, setInactivityOpen] = useState(false);
-  const [focusActive, setFocusActive] = useState(false);
-  const [focusMinutes, setFocusMinutes] = useState(25);
-  const [elapsed, setElapsed] = useState(0);
 
   const doingTasks = myTasks.filter(t => t.status === 'DOING');
   const todoTasks = myTasks.filter(t => t.status === 'TODO');
@@ -41,7 +39,7 @@ export default function MeuDia() {
   const { suppressForToday } = useInactivityDetector({
     thresholdMinutes: 30,
     enabled: isRitoOpen,
-    hasFocusSession: focusActive,
+    hasFocusSession: false,
     onInactive: handleInactivity,
   });
 
@@ -185,61 +183,7 @@ export default function MeuDia() {
         </Card>
 
         {/* Focus Timer */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base font-display flex items-center gap-2">
-              <Clock className="h-4 w-4 text-secondary" />
-              Entrar em Flow
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-center">
-              <div className="relative flex items-center justify-center w-36 h-36">
-                <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-                  <circle cx="50" cy="50" r="45" fill="none" stroke="hsl(var(--muted))" strokeWidth="6" />
-                  <circle
-                    cx="50" cy="50" r="45" fill="none"
-                    stroke="hsl(var(--secondary))"
-                    strokeWidth="6" strokeLinecap="round"
-                    strokeDasharray={`${(elapsed / focusMinutes) * 283} 283`}
-                  />
-                </svg>
-                <div className="absolute flex flex-col items-center">
-                  <span className="text-2xl font-display font-bold">{focusMinutes - elapsed}</span>
-                  <span className="text-[10px] text-muted-foreground">min restantes</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setFocusMinutes(25)}
-                className={focusMinutes === 25 ? 'bg-secondary text-secondary-foreground' : ''}
-              >
-                25 min
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setFocusMinutes(50)}
-                className={focusMinutes === 50 ? 'bg-secondary text-secondary-foreground' : ''}
-              >
-                50 min
-              </Button>
-            </div>
-
-            <Button
-              className="w-full gap-2"
-              variant={focusActive ? 'outline' : 'default'}
-              onClick={() => setFocusActive(!focusActive)}
-            >
-              {focusActive ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-              {focusActive ? 'Pausar' : 'Entrar em Flow'}
-            </Button>
-          </CardContent>
-        </Card>
+        <FocusTimer tasks={doingTasks} onSessionComplete={addFocusSession} />
 
         {/* Break Reminders */}
         <Card>
@@ -278,9 +222,13 @@ export default function MeuDia() {
             <div className="space-y-3">
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">Foco acumulado</span>
-                <span className="text-sm font-semibold">— min</span>
+                <span className="text-sm font-semibold">{focusMinutesAccumulated} min</span>
               </div>
-              <Progress value={0} className="h-2" />
+              <Progress value={Math.min((focusMinutesAccumulated / 120) * 100, 100)} className="h-2" />
+              <div className="flex justify-between items-center">
+                <span className="text-sm text-muted-foreground">Sessões de flow</span>
+                <span className="text-sm font-semibold">{focusSessionsCount}</span>
+              </div>
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">Tarefas em andamento</span>
                 <span className="text-sm font-semibold">{doingTasks.length}</span>
@@ -288,10 +236,6 @@ export default function MeuDia() {
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">Tarefas trabalhadas (rito)</span>
                 <span className="text-sm font-semibold">{workedTasks.length}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-sm text-muted-foreground">Interrupções</span>
-                <span className="text-sm font-semibold">—</span>
               </div>
             </div>
           </CardContent>
