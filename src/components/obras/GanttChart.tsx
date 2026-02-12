@@ -27,6 +27,11 @@ interface GanttProject {
 }
 
 const statusColors: Record<ProjectStatus, string> = {
+  MARKET_RESEARCH: 'bg-chart-1',
+  FEASIBILITY_STUDY: 'bg-chart-2',
+  MUNICIPAL_APPROVAL: 'bg-chart-3',
+  STATE_APPROVAL: 'bg-chart-4',
+  INCORPORATION: 'bg-chart-5',
   PLANNING: 'bg-muted-foreground/40',
   IN_PROGRESS: 'bg-primary',
   COMPLETED: 'bg-green-500',
@@ -38,8 +43,13 @@ const phaseColors = [
 ];
 
 const statusLabels: Record<ProjectStatus, string> = {
+  MARKET_RESEARCH: 'Pesquisa de Mercado',
+  FEASIBILITY_STUDY: 'Estudo de Viabilidade',
+  MUNICIPAL_APPROVAL: 'Aprovação Municipal',
+  STATE_APPROVAL: 'Aprovação Estadual',
+  INCORPORATION: 'Incorporação',
   PLANNING: 'Planejamento',
-  IN_PROGRESS: 'Em execução',
+  IN_PROGRESS: 'Em Obra',
   COMPLETED: 'Concluída',
   ON_HOLD: 'Paralisada',
 };

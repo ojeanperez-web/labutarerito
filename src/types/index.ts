@@ -240,7 +240,7 @@ export interface Reminder {
 
 // ============ PROJECT / OBRA TYPES ============
 
-export type ProjectStatus = 'PLANNING' | 'IN_PROGRESS' | 'COMPLETED' | 'ON_HOLD';
+export type ProjectStatus = 'MARKET_RESEARCH' | 'FEASIBILITY_STUDY' | 'MUNICIPAL_APPROVAL' | 'STATE_APPROVAL' | 'INCORPORATION' | 'PLANNING' | 'IN_PROGRESS' | 'COMPLETED' | 'ON_HOLD';
 
 export type MeasurementStatus = 'PENDING' | 'SUBMITTED' | 'APPROVED' | 'PAID';
 
