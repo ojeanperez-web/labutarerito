@@ -1,58 +1,60 @@
 
 
-# Melhorar a ferramenta "Entrar em Flow"
+# Dashboard de Empreendimentos em Obras
 
-## Problema Atual
-O timer de Flow e puramente visual -- nao conta o tempo de verdade. O `elapsed` nunca incrementa, os botoes de duracao nao resetam o timer, nao ha notificacao ao terminar, e nao e possivel vincular a sessao a uma tarefa especifica.
+## Objetivo
+Adicionar novos status de empreendimento ao sistema e criar um painel visual (dashboard) na pagina Obras mostrando a contagem por categoria do ciclo de vida de um empreendimento.
 
-## Melhorias Propostas
+## Novos Status
 
-### 1. Timer funcional com `setInterval`
-- Quando o usuario clicar "Entrar em Flow", iniciar um intervalo de 1 segundo que incrementa `elapsed` a cada minuto
-- Exibir minutos e segundos restantes no formato `MM:SS`
-- O progresso circular do SVG acompanha o tempo real
+Os status atuais (Planejamento, Em execucao, Concluida, Paralisada) serao expandidos com:
 
-### 2. Opcao de duracao customizada
-- Alem de 25 e 50 min, adicionar opcao de 15 min (sessao curta) e um campo para valor custom
-- Bloquear troca de duracao enquanto o timer estiver ativo
+| Status (banco) | Label no UI |
+|---|---|
+| MARKET_RESEARCH | Pesquisa de Mercado |
+| FEASIBILITY_STUDY | Estudo de Viabilidade |
+| MUNICIPAL_APPROVAL | Aprovacao Municipal |
+| STATE_APPROVAL | Aprovacao Estadual |
+| INCORPORATION | Incorporacao |
+| IN_PROGRESS | Em Obra |
+| PLANNING | Planejamento |
+| ON_HOLD | Paralisada |
+| COMPLETED | Concluida |
 
-### 3. Vincular a uma tarefa
-- Adicionar um seletor (dropdown) acima do timer para escolher qual tarefa DOING sera o foco da sessao
-- Mostrar o nome da tarefa vinculada durante a sessao
+## Dashboard Visual
 
-### 4. Notificacao ao finalizar
-- Quando `elapsed >= focusMinutes`, pausar automaticamente, exibir um toast de parabens e tocar uma notificacao sonora (usando Audio API)
-- Sugerir uma pausa antes de iniciar outra sessao
-
-### 5. Contagem de sessoes e foco acumulado
-- Manter em estado local (e no RitoContext) o total de minutos focados e numero de sessoes concluidas no dia
-- Alimentar o card "Resumo de hoje" com o foco acumulado real em vez de "-- min"
-
-### 6. Botao de reset
-- Adicionar um botao para resetar o timer quando pausado (voltar ao inicio sem precisar trocar duracao)
-
----
+Substituir os 4 cards de resumo atuais por um painel mais completo com:
+- Uma linha de cards coloridos, cada um representando um status do pipeline com icone, contagem e label
+- Os cards funcionam como filtro rapido (clicavel para filtrar a lista)
+- Manter os resumos de orcamento total e progresso medio abaixo
+- Layout responsivo: 3 colunas em telas grandes, 2 em medias, 1 em pequenas
 
 ## Detalhes Tecnicos
 
-**Arquivo modificado:** `src/pages/MeuDia.tsx`
+### 1. Migracao SQL
+Adicionar novos valores ao enum `project_status`:
 
-- Substituir os estados simples `focusActive` / `elapsed` por logica com `useEffect` + `setInterval` que incrementa `elapsed` a cada segundo
-- Mostrar tempo como `MM:SS` calculando `const remaining = focusMinutes * 60 - elapsedSeconds`
-- Progress SVG usa `elapsedSeconds / (focusMinutes * 60)` para proporcao correta
-- Ao atingir 0, auto-pausa + toast + som
+```sql
+ALTER TYPE public.project_status ADD VALUE IF NOT EXISTS 'MARKET_RESEARCH';
+ALTER TYPE public.project_status ADD VALUE IF NOT EXISTS 'FEASIBILITY_STUDY';
+ALTER TYPE public.project_status ADD VALUE IF NOT EXISTS 'MUNICIPAL_APPROVAL';
+ALTER TYPE public.project_status ADD VALUE IF NOT EXISTS 'STATE_APPROVAL';
+ALTER TYPE public.project_status ADD VALUE IF NOT EXISTS 'INCORPORATION';
+```
 
-**Arquivo modificado:** `src/contexts/RitoContext.tsx`
+### 2. Atualizar `src/types/index.ts`
+Expandir o tipo `ProjectStatus` com os novos valores.
 
-- Adicionar campo `focusMinutesAccumulated: number` e `focusSessionsCount: number` ao estado
-- Adicionar metodo `addFocusSession(minutes: number)` que incrementa ambos
-- Persistir no localStorage junto com o resto do estado
+### 3. Atualizar `src/pages/Obras.tsx`
+- Expandir `statusConfig` com os novos status, cada um com label, variante de badge e icone
+- Substituir a grid de 4 cards de resumo por um componente de dashboard pipeline
+- Cada card do pipeline mostra: icone + contagem + label do status
+- Clicar em um card filtra a lista por aquele status (reutilizando `statusFilter`)
+- Card ativo (filtrado) fica com borda/destaque visual
+- Manter cards de "Orcamento total" e "Progresso medio" como resumo secundario
+- Atualizar o formulario de criacao para permitir selecionar os novos status
+- Atualizar o seletor de status nos cards de projeto
 
-**Componente do timer:**
-- Extrair logica do timer em componente proprio `src/components/wellbeing/FocusTimer.tsx` para manter `MeuDia.tsx` limpo
-- Props: `tasks` (lista de tarefas DOING), `onSessionComplete(minutes)`
-- Internamente gerencia: duracao selecionada, tarefa vinculada, estado do timer, elapsed seconds
-
-**Resumo de hoje:**
-- O card de resumo passa a ler `focusMinutesAccumulated` e `focusSessionsCount` do RitoContext
+### 4. Formulario de criacao
+Adicionar campo de "Fase atual" ao criar nova obra, com dropdown dos novos status (default: PLANNING).
 
