@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { TrendingUp, TrendingDown, Plus, Filter, Loader2 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { useProjects, useMeasurements, useCreateMeasurement } from '@/hooks/use-supabase-data';
+import { useProjects, useMeasurements, useCreateMeasurement, useAllBudgetItems } from '@/hooks/use-supabase-data';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import type { MeasurementStatus } from '@/types';
@@ -30,6 +30,7 @@ export default function Financeiro() {
   const { profile } = useAuth();
   const { data: projects } = useProjects();
   const { data: measurements, isLoading } = useMeasurements();
+  const { data: budgetItems } = useAllBudgetItems();
   const createMeasurement = useCreateMeasurement();
   const { toast } = useToast();
 
@@ -50,18 +51,39 @@ export default function Financeiro() {
     ? allMeasurements
     : allMeasurements.filter(m => m.project_id === projectFilter);
 
-  const totalBudget = allProjects.reduce((s: number, p: any) => s + Number(p.budget || 0), 0);
-  const totalRealized = allMeasurements
-    .filter(m => m.status === 'APPROVED' || m.status === 'PAID')
-    .reduce((s: number, m: any) => s + Number(m.value || 0), 0);
+  // Use budget_items for totals when available, fallback to project budget
+  const allBudget = (budgetItems as any[] || []);
+  const hasBudgetItems = allBudget.length > 0;
+  
+  const totalBudget = hasBudgetItems
+    ? allBudget.reduce((s: number, b: any) => s + Number(b.planned_value || 0), 0)
+    : allProjects.reduce((s: number, p: any) => s + Number(p.budget || 0), 0);
+  const totalRealized = hasBudgetItems
+    ? allBudget.reduce((s: number, b: any) => s + Number(b.actual_value || 0), 0)
+    : allMeasurements
+        .filter(m => m.status === 'APPROVED' || m.status === 'PAID')
+        .reduce((s: number, m: any) => s + Number(m.value || 0), 0);
   const totalBalance = totalBudget - totalRealized;
   const margin = totalBudget > 0 ? ((totalBalance / totalBudget) * 100).toFixed(1) : '0.0';
 
-  // Chart: budget vs realized per project
+  // Chart: budget vs realized per project (using budget_items when available)
   const chartData = allProjects
-    .filter((p: any) => Number(p.budget || 0) > 0)
+    .filter((p: any) => {
+      if (hasBudgetItems) {
+        return allBudget.some((b: any) => b.project_id === p.id);
+      }
+      return Number(p.budget || 0) > 0;
+    })
     .slice(0, 6)
     .map((p: any) => {
+      if (hasBudgetItems) {
+        const projItems = allBudget.filter((b: any) => b.project_id === p.id);
+        return {
+          name: p.name?.substring(0, 15) || '—',
+          orcado: projItems.reduce((s: number, b: any) => s + Number(b.planned_value || 0), 0),
+          realizado: projItems.reduce((s: number, b: any) => s + Number(b.actual_value || 0), 0),
+        };
+      }
       const realized = allMeasurements
         .filter(m => m.project_id === p.id && (m.status === 'APPROVED' || m.status === 'PAID'))
         .reduce((s: number, m: any) => s + Number(m.value || 0), 0);

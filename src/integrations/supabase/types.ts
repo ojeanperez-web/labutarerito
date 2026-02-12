@@ -14,6 +14,60 @@ export type Database = {
   }
   public: {
     Tables: {
+      budget_items: {
+        Row: {
+          actual_value: number
+          category: string
+          created_at: string
+          description: string
+          id: string
+          org_id: string
+          phase_id: string | null
+          planned_value: number
+          project_id: string
+          updated_at: string
+        }
+        Insert: {
+          actual_value?: number
+          category?: string
+          created_at?: string
+          description?: string
+          id?: string
+          org_id?: string
+          phase_id?: string | null
+          planned_value?: number
+          project_id: string
+          updated_at?: string
+        }
+        Update: {
+          actual_value?: number
+          category?: string
+          created_at?: string
+          description?: string
+          id?: string
+          org_id?: string
+          phase_id?: string | null
+          planned_value?: number
+          project_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "budget_items_phase_id_fkey"
+            columns: ["phase_id"]
+            isOneToOne: false
+            referencedRelation: "project_phases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "budget_items_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       daily_checkins: {
         Row: {
           blockers_tags: string[] | null
