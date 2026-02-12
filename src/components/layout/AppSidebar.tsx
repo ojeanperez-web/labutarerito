@@ -68,10 +68,13 @@ export default function AppSidebar() {
             <p className="text-[10px] text-muted-foreground leading-tight">Clareza para entregar.</p>
           </div>
           {isRitoOpen && (
-            <div className="flex items-center gap-1 rounded-full bg-accent/20 px-2 py-0.5 animate-pulse">
+            <button
+              onClick={() => navigate('/meu-dia')}
+              className="flex items-center gap-1 rounded-full bg-accent/20 px-2 py-0.5 animate-pulse hover:bg-accent/30 transition-colors cursor-pointer"
+            >
               <Flame className="h-3.5 w-3.5 text-accent" />
               <span className="text-[10px] font-semibold text-accent">Rito</span>
-            </div>
+            </button>
           )}
         </div>
       </SidebarHeader>
