@@ -176,7 +176,7 @@ export default function FocusTimer({ tasks, onSessionComplete }: FocusTimerProps
 
         {/* Circular timer */}
         <div className="flex items-center justify-center">
-          <div className="relative flex items-center justify-center w-36 h-36">
+          <div className={`relative flex items-center justify-center w-36 h-36 ${isActive ? 'pulse' : ''}`}>
             <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
               <circle cx="50" cy="50" r="45" fill="none" stroke="hsl(var(--muted))" strokeWidth="6" />
               <circle
