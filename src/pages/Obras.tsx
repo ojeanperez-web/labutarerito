@@ -11,7 +11,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Plus, Building2, MapPin, Calendar, Users, Search, Filter, Loader2, Pencil, LayoutGrid, GanttChart as GanttIcon } from 'lucide-react';
-import { useProjects, useCreateProject, useUpdateProject, useAllProjectPhases } from '@/hooks/use-supabase-data';
+import { useProjects, useCreateProject, useUpdateProject, useAllProjectPhases, useBudgetItems } from '@/hooks/use-supabase-data';
+import ProjectBudgetManager from '@/components/obras/ProjectBudgetManager';
 import GanttChart from '@/components/obras/GanttChart';
 import ProjectPhasesManager from '@/components/obras/ProjectPhasesManager';
 import { useToast } from '@/hooks/use-toast';
@@ -244,7 +245,7 @@ export default function Obras() {
 
       {/* Detail dialog */}
       <Dialog open={!!selectedProject} onOpenChange={open => !open && setSelectedProject(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
           {selectedProject && (
             <>
               <DialogHeader>
@@ -257,6 +258,7 @@ export default function Obras() {
                 <TabsList>
                   <TabsTrigger value="info">Informações</TabsTrigger>
                   <TabsTrigger value="phases">Etapas</TabsTrigger>
+                  <TabsTrigger value="budget">Orçamento</TabsTrigger>
                   <TabsTrigger value="tasks">Tarefas</TabsTrigger>
                   <TabsTrigger value="team">Equipe</TabsTrigger>
                 </TabsList>
@@ -275,6 +277,9 @@ export default function Obras() {
                 </TabsContent>
                 <TabsContent value="phases" className="pt-4">
                   <ProjectPhasesManager projectId={selectedProject.id} />
+                </TabsContent>
+                <TabsContent value="budget" className="pt-4">
+                  <ProjectBudgetManager projectId={selectedProject.id} />
                 </TabsContent>
                 <TabsContent value="tasks" className="pt-4">
                   <p className="text-sm text-muted-foreground">As tarefas vinculadas a esta obra aparecerão aqui.</p>

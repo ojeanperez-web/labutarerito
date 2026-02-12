@@ -610,3 +610,88 @@ export function useDeleteProjectPhase() {
     },
   });
 }
+
+// ─── Budget Items ───
+export function useBudgetItems(projectId?: string) {
+  return useQuery({
+    queryKey: ['budget-items', projectId],
+    enabled: !!projectId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('budget_items' as any)
+        .select('*')
+        .eq('project_id', projectId!)
+        .order('created_at');
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useAllBudgetItems() {
+  return useQuery({
+    queryKey: ['all-budget-items'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('budget_items' as any)
+        .select('*')
+        .order('created_at');
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useCreateBudgetItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (item: Record<string, any>) => {
+      const { data, error } = await supabase
+        .from('budget_items' as any)
+        .insert([item])
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ['budget-items', data.project_id] });
+      queryClient.invalidateQueries({ queryKey: ['all-budget-items'] });
+    },
+  });
+}
+
+export function useUpdateBudgetItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...updates }: { id: string } & Record<string, any>) => {
+      const { data, error } = await supabase
+        .from('budget_items' as any)
+        .update(updates)
+        .eq('id', id)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ['budget-items', data.project_id] });
+      queryClient.invalidateQueries({ queryKey: ['all-budget-items'] });
+    },
+  });
+}
+
+export function useDeleteBudgetItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, project_id }: { id: string; project_id: string }) => {
+      const { error } = await supabase.from('budget_items' as any).delete().eq('id', id);
+      if (error) throw error;
+      return { project_id };
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['budget-items', data.project_id] });
+      queryClient.invalidateQueries({ queryKey: ['all-budget-items'] });
+    },
+  });
+}
