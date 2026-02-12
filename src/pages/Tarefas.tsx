@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/select';
 import { useTasks, useUpdateTask, useCreateTask, useCreateStatusEvent, useProjects, useProfiles } from '@/hooks/use-supabase-data';
 import { useAuth } from '@/contexts/AuthContext';
+import { useRito } from '@/contexts/RitoContext';
 import { toast } from '@/hooks/use-toast';
 import { useStartTaskWork, useStopTaskWork, useStopAllActiveSessions } from '@/hooks/use-task-timesheet';
 import { TaskDetailDrawer } from '@/components/tasks/TaskDetailDrawer';
@@ -81,6 +82,7 @@ export default function Tarefas() {
   const startTaskWork = useStartTaskWork();
   const stopTaskWork = useStopTaskWork();
   const stopAllActive = useStopAllActiveSessions();
+  const { trackTask } = useRito();
 
   const [view, setView] = useState<'board' | 'list' | 'timeline'>('board');
   const [selectedTask, setSelectedTask] = useState<any | null>(null);
@@ -159,12 +161,14 @@ export default function Tarefas() {
 
     // ── Auto-timesheet: start/stop tracking ──
     if (newStatus === 'DOING' && oldStatus !== 'DOING') {
-      // Stop any other active sessions first, then start this one
+      // Track in rito + stop any other active sessions first, then start this one
+      if (task) trackTask({ id: task.id, title: task.title, status: newStatus });
       stopAllActive.mutateAsync().then(() => {
         startTaskWork.mutate({ taskId: draggableId });
       });
     } else if (oldStatus === 'DOING' && newStatus !== 'DOING') {
-      // Stop tracking this task
+      // Update tracked task status + stop tracking
+      if (task) trackTask({ id: task.id, title: task.title, status: newStatus });
       stopTaskWork.mutate({ taskId: draggableId, task });
     }
 

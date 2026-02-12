@@ -1,16 +1,18 @@
-import { useState, useCallback } from 'react';
-import { Play, Pause, Coffee, Sun, Moon, HelpCircle, Clock } from 'lucide-react';
+import { useCallback } from 'react';
+import { Play, Pause, Coffee, Sun, Moon, Clock } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { useAuth } from '@/contexts/AuthContext';
+import { useRito } from '@/contexts/RitoContext';
 import { useMyTasks, useCreateCheckin, useCreateCheckout } from '@/hooks/use-supabase-data';
 import CheckinModal from '@/components/wellbeing/CheckinModal';
 import CheckoutModal from '@/components/wellbeing/CheckoutModal';
 import InactivityModal from '@/components/wellbeing/InactivityModal';
 import { useInactivityDetector } from '@/hooks/use-inactivity-detector';
 import { toast } from '@/hooks/use-toast';
+import { useState } from 'react';
 import type { InactivityResponse } from '@/types';
 import type { HelpFormData } from '@/components/wellbeing/InactivityModal';
 
@@ -19,8 +21,8 @@ export default function MeuDia() {
   const { data: myTasks = [], isLoading } = useMyTasks();
   const createCheckin = useCreateCheckin();
   const createCheckout = useCreateCheckout();
+  const { isRitoOpen, openRito, closeRito, workedTasks } = useRito();
 
-  const [ritoOpen, setRitoOpen] = useState(false);
   const [checkinOpen, setCheckinOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [inactivityOpen, setInactivityOpen] = useState(false);
@@ -38,7 +40,7 @@ export default function MeuDia() {
 
   const { suppressForToday } = useInactivityDetector({
     thresholdMinutes: 30,
-    enabled: ritoOpen,
+    enabled: isRitoOpen,
     hasFocusSession: focusActive,
     onInactive: handleInactivity,
   });
@@ -77,7 +79,7 @@ export default function MeuDia() {
       <div>
         <h1 className="text-2xl font-display font-bold text-foreground">Meu Dia</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          {ritoOpen
+          {isRitoOpen
             ? 'Seu rito está aberto. Bom trabalho! 💙'
             : 'Comece o dia com intenção.'}
         </p>
@@ -85,7 +87,7 @@ export default function MeuDia() {
 
       {/* Rito Actions */}
       <div className="flex gap-3 flex-wrap">
-        {!ritoOpen ? (
+        {!isRitoOpen ? (
           <Button
             onClick={() => setCheckinOpen(true)}
             className="gap-2 bg-primary hover:bg-primary/90"
@@ -118,7 +120,7 @@ export default function MeuDia() {
             blockers_tags: data.blockers,
             honor_goal: data.honorGoal,
           });
-          setRitoOpen(true);
+          openRito();
           setCheckinOpen(false);
           toast({ title: 'Rito aberto! ☀️', description: `Meta do dia: ${data.honorGoal || 'Fazer o meu melhor'}` });
         }}
@@ -127,6 +129,7 @@ export default function MeuDia() {
       <CheckoutModal
         open={checkoutOpen}
         onOpenChange={setCheckoutOpen}
+        workedTasks={workedTasks}
         onSubmit={(data) => {
           createCheckout.mutate({
             user_id: user!.id,
@@ -134,7 +137,7 @@ export default function MeuDia() {
             weighted_tags: data.weightedTags,
             proud_moment: data.proudMoment,
           });
-          setRitoOpen(false);
+          closeRito();
           setCheckoutOpen(false);
           toast({ title: 'Rito encerrado 🌙', description: 'Descanse bem. Até amanhã!' });
         }}
@@ -281,6 +284,10 @@ export default function MeuDia() {
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">Tarefas em andamento</span>
                 <span className="text-sm font-semibold">{doingTasks.length}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-sm text-muted-foreground">Tarefas trabalhadas (rito)</span>
+                <span className="text-sm font-semibold">{workedTasks.length}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">Interrupções</span>
