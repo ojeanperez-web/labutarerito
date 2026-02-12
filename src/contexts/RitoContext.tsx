@@ -1,15 +1,15 @@
-import { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
 
 interface WorkedTask {
   id: string;
   title: string;
   status: string;
-  startedAt: string; // ISO timestamp when task entered DOING during this rito
+  startedAt: string;
 }
 
 interface RitoState {
   isOpen: boolean;
-  openedAt: string | null; // ISO timestamp
+  openedAt: string | null;
   workedTasks: WorkedTask[];
 }
 
@@ -22,14 +22,37 @@ interface RitoContextValue {
   trackTask: (task: { id: string; title: string; status: string }) => void;
 }
 
+const STORAGE_KEY = 'rito-state';
+
+function loadState(): RitoState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as RitoState;
+      if (parsed.isOpen) return parsed;
+    }
+  } catch {}
+  return { isOpen: false, openedAt: null, workedTasks: [] };
+}
+
+function saveState(state: RitoState) {
+  try {
+    if (state.isOpen) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } else {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  } catch {}
+}
+
 const RitoContext = createContext<RitoContextValue | null>(null);
 
 export function RitoProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<RitoState>({
-    isOpen: false,
-    openedAt: null,
-    workedTasks: [],
-  });
+  const [state, setState] = useState<RitoState>(loadState);
+
+  useEffect(() => {
+    saveState(state);
+  }, [state]);
 
   const openRito = useCallback(() => {
     setState({
@@ -50,9 +73,7 @@ export function RitoProvider({ children }: { children: ReactNode }) {
   const trackTask = useCallback((task: { id: string; title: string; status: string }) => {
     setState(prev => {
       if (!prev.isOpen) return prev;
-      // Only add if not already tracked
       if (prev.workedTasks.some(t => t.id === task.id)) {
-        // Update status if changed
         return {
           ...prev,
           workedTasks: prev.workedTasks.map(t =>
