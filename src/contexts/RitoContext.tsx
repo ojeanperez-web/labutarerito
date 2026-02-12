@@ -11,15 +11,20 @@ interface RitoState {
   isOpen: boolean;
   openedAt: string | null;
   workedTasks: WorkedTask[];
+  focusMinutesAccumulated: number;
+  focusSessionsCount: number;
 }
 
 interface RitoContextValue {
   isRitoOpen: boolean;
   openedAt: string | null;
   workedTasks: WorkedTask[];
+  focusMinutesAccumulated: number;
+  focusSessionsCount: number;
   openRito: () => void;
   closeRito: () => void;
   trackTask: (task: { id: string; title: string; status: string }) => void;
+  addFocusSession: (minutes: number) => void;
 }
 
 const STORAGE_KEY = 'rito-state';
@@ -32,7 +37,7 @@ function loadState(): RitoState {
       if (parsed.isOpen) return parsed;
     }
   } catch {}
-  return { isOpen: false, openedAt: null, workedTasks: [] };
+  return { isOpen: false, openedAt: null, workedTasks: [], focusMinutesAccumulated: 0, focusSessionsCount: 0 };
 }
 
 function saveState(state: RitoState) {
@@ -59,6 +64,8 @@ export function RitoProvider({ children }: { children: ReactNode }) {
       isOpen: true,
       openedAt: new Date().toISOString(),
       workedTasks: [],
+      focusMinutesAccumulated: 0,
+      focusSessionsCount: 0,
     });
   }, []);
 
@@ -67,6 +74,8 @@ export function RitoProvider({ children }: { children: ReactNode }) {
       isOpen: false,
       openedAt: null,
       workedTasks: [],
+      focusMinutesAccumulated: 0,
+      focusSessionsCount: 0,
     });
   }, []);
 
@@ -91,14 +100,25 @@ export function RitoProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const addFocusSession = useCallback((minutes: number) => {
+    setState(prev => ({
+      ...prev,
+      focusMinutesAccumulated: prev.focusMinutesAccumulated + minutes,
+      focusSessionsCount: prev.focusSessionsCount + 1,
+    }));
+  }, []);
+
   return (
     <RitoContext.Provider value={{
       isRitoOpen: state.isOpen,
       openedAt: state.openedAt,
       workedTasks: state.workedTasks,
+      focusMinutesAccumulated: state.focusMinutesAccumulated,
+      focusSessionsCount: state.focusSessionsCount,
       openRito,
       closeRito,
       trackTask,
+      addFocusSession,
     }}>
       {children}
     </RitoContext.Provider>
