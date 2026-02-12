@@ -145,7 +145,14 @@ export default function FocusTimer({ tasks, onSessionComplete }: FocusTimerProps
             onValueChange={v => setLinkedTaskId(v === 'none' ? null : v)}
             disabled={isActive}
           >
-            <SelectTrigger className="h-9 text-xs">
+            <SelectTrigger
+              className="h-9 text-xs"
+              onClick={() => {
+                if (isActive) {
+                  toast({ title: 'Pause o Flow primeiro', description: 'Para trocar de tarefa, pause a sessão atual.' });
+                }
+              }}
+            >
               <SelectValue placeholder="Vincular a uma tarefa..." />
             </SelectTrigger>
             <SelectContent>
