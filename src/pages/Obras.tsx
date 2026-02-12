@@ -10,20 +10,34 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Plus, Building2, MapPin, Calendar, Users, Search, Filter, Loader2, Pencil, LayoutGrid, GanttChart as GanttIcon } from 'lucide-react';
-import { useProjects, useCreateProject, useUpdateProject, useAllProjectPhases, useBudgetItems } from '@/hooks/use-supabase-data';
+import {
+  Plus, Building2, MapPin, Calendar, Users, Search, Filter, Loader2, Pencil,
+  LayoutGrid, GanttChart as GanttIcon, TrendingUp, FileCheck, Landmark, ScrollText,
+  HardHat, PauseCircle, CheckCircle2, ClipboardList, BarChart3
+} from 'lucide-react';
+import { useProjects, useCreateProject, useUpdateProject, useAllProjectPhases } from '@/hooks/use-supabase-data';
 import ProjectBudgetManager from '@/components/obras/ProjectBudgetManager';
 import GanttChart from '@/components/obras/GanttChart';
 import ProjectPhasesManager from '@/components/obras/ProjectPhasesManager';
 import { useToast } from '@/hooks/use-toast';
 import type { ProjectStatus } from '@/types';
 
-const statusConfig: Record<ProjectStatus, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
-  PLANNING: { label: 'Planejamento', variant: 'outline' },
-  IN_PROGRESS: { label: 'Em execução', variant: 'default' },
-  COMPLETED: { label: 'Concluída', variant: 'secondary' },
-  ON_HOLD: { label: 'Paralisada', variant: 'destructive' },
+const statusConfig: Record<ProjectStatus, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline'; icon: React.ElementType }> = {
+  MARKET_RESEARCH: { label: 'Pesquisa de Mercado', variant: 'outline', icon: TrendingUp },
+  FEASIBILITY_STUDY: { label: 'Estudo de Viabilidade', variant: 'outline', icon: BarChart3 },
+  MUNICIPAL_APPROVAL: { label: 'Aprovação Municipal', variant: 'outline', icon: Landmark },
+  STATE_APPROVAL: { label: 'Aprovação Estadual', variant: 'outline', icon: ScrollText },
+  INCORPORATION: { label: 'Incorporação', variant: 'secondary', icon: FileCheck },
+  PLANNING: { label: 'Planejamento', variant: 'outline', icon: ClipboardList },
+  IN_PROGRESS: { label: 'Em Obra', variant: 'default', icon: HardHat },
+  ON_HOLD: { label: 'Paralisada', variant: 'destructive', icon: PauseCircle },
+  COMPLETED: { label: 'Concluída', variant: 'secondary', icon: CheckCircle2 },
 };
+
+const pipelineOrder: ProjectStatus[] = [
+  'MARKET_RESEARCH', 'FEASIBILITY_STUDY', 'MUNICIPAL_APPROVAL', 'STATE_APPROVAL',
+  'INCORPORATION', 'PLANNING', 'IN_PROGRESS', 'ON_HOLD', 'COMPLETED',
+];
 
 function formatCurrency(value: number) {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(value);
@@ -42,10 +56,8 @@ export default function Obras() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'cards' | 'gantt'>('cards');
 
-  // Form state
-  const [form, setForm] = useState({ name: '', address: '', client_name: '', start_date: '', end_date: '', budget: '', description: '' });
+  const [form, setForm] = useState({ name: '', address: '', client_name: '', start_date: '', end_date: '', budget: '', description: '', status: 'PLANNING' });
 
-  // Cast projects to include new columns
   const allProjects = (projects as any[] || []).map(p => ({
     ...p,
     status: (p.status || 'PLANNING') as ProjectStatus,
@@ -63,8 +75,12 @@ export default function Obras() {
     return true;
   });
 
+  const statusCounts = pipelineOrder.reduce((acc, s) => {
+    acc[s] = allProjects.filter(p => p.status === s).length;
+    return acc;
+  }, {} as Record<ProjectStatus, number>);
+
   const totalBudget = allProjects.reduce((s, p) => s + p.budget, 0);
-  const inProgress = allProjects.filter(p => p.status === 'IN_PROGRESS').length;
   const avgProgress = allProjects.length ? Math.round(allProjects.reduce((s, p) => s + p.progress_percent, 0) / allProjects.length) : 0;
 
   const handleCreate = async () => {
@@ -78,10 +94,10 @@ export default function Obras() {
         start_date: form.start_date || null,
         end_date: form.end_date || null,
         budget: Number(form.budget) || 0,
-        status: 'PLANNING',
+        status: form.status as ProjectStatus,
       });
       toast({ title: 'Obra criada com sucesso!' });
-      setForm({ name: '', address: '', client_name: '', start_date: '', end_date: '', budget: '', description: '' });
+      setForm({ name: '', address: '', client_name: '', start_date: '', end_date: '', budget: '', description: '', status: 'PLANNING' });
       setDialogOpen(false);
     } catch (e: any) {
       toast({ title: 'Erro ao criar obra', description: e.message, variant: 'destructive' });
@@ -93,7 +109,7 @@ export default function Obras() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-display text-2xl font-bold">Obras & Projetos</h1>
-          <p className="text-sm text-muted-foreground">Visão centralizada de todas as obras e projetos</p>
+          <p className="text-sm text-muted-foreground">Pipeline completo dos empreendimentos</p>
         </div>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
@@ -105,6 +121,17 @@ export default function Obras() {
               <div><Label>Nome da obra</Label><Input placeholder="Ex: Residencial Aurora" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
               <div><Label>Endereço</Label><Input placeholder="Av. Brasil, 1200" value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} /></div>
               <div><Label>Cliente</Label><Input placeholder="Nome do cliente" value={form.client_name} onChange={e => setForm(f => ({ ...f, client_name: e.target.value }))} /></div>
+              <div>
+                <Label>Fase atual</Label>
+                <Select value={form.status} onValueChange={v => setForm(f => ({ ...f, status: v }))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {pipelineOrder.map(k => (
+                      <SelectItem key={k} value={k}>{statusConfig[k].label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div><Label>Início previsto</Label><Input type="date" value={form.start_date} onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} /></div>
                 <div><Label>Término previsto</Label><Input type="date" value={form.end_date} onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))} /></div>
@@ -120,6 +147,35 @@ export default function Obras() {
         </Dialog>
       </div>
 
+      {/* Pipeline Dashboard */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9">
+        {pipelineOrder.map(status => {
+          const cfg = statusConfig[status];
+          const Icon = cfg.icon;
+          const count = statusCounts[status];
+          const isActive = statusFilter === status;
+          return (
+            <Card
+              key={status}
+              className={`cursor-pointer transition-all hover:shadow-md ${isActive ? 'ring-2 ring-primary shadow-md' : ''}`}
+              onClick={() => setStatusFilter(isActive ? 'all' : status)}
+            >
+              <CardContent className="flex flex-col items-center gap-1.5 p-3 text-center">
+                <Icon className={`h-5 w-5 ${count > 0 ? 'text-primary' : 'text-muted-foreground'}`} />
+                <span className="text-2xl font-bold">{count}</span>
+                <span className="text-[10px] leading-tight text-muted-foreground">{cfg.label}</span>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+
+      {/* Resumo financeiro */}
+      <div className="grid grid-cols-2 gap-4">
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Orçamento total</p><p className="text-xl font-bold truncate" title={formatCurrency(totalBudget)}>{formatCurrency(totalBudget)}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Progresso médio</p><p className="text-xl font-bold">{avgProgress}%</p></CardContent></Card>
+      </div>
+
       {/* Filtros */}
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
@@ -127,28 +183,18 @@ export default function Obras() {
           <Input placeholder="Buscar obra..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-full sm:w-48">
+          <SelectTrigger className="w-full sm:w-52">
             <Filter className="mr-2 h-4 w-4" />
             <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todos os status</SelectItem>
-            {Object.entries(statusConfig).map(([k, v]) => (
-              <SelectItem key={k} value={k}>{v.label}</SelectItem>
+            {pipelineOrder.map(k => (
+              <SelectItem key={k} value={k}>{statusConfig[k].label}</SelectItem>
             ))}
           </SelectContent>
         </Select>
-      </div>
-
-      {/* View toggle + Cards resumo */}
-      <div className="flex items-center justify-between">
-        <div className="grid flex-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 mr-4">
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Total de obras</p><p className="text-2xl font-bold">{allProjects.length}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Em execução</p><p className="text-2xl font-bold text-primary">{inProgress}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Orçamento total</p><p className="text-2xl font-bold truncate" title={formatCurrency(totalBudget)}>{formatCurrency(totalBudget)}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Progresso médio</p><p className="text-2xl font-bold">{avgProgress}%</p></CardContent></Card>
-        </div>
-        <div className="flex gap-1 rounded-md border p-1 shrink-0 self-start">
+        <div className="flex gap-1 rounded-md border p-1 shrink-0">
           <Button variant={viewMode === 'cards' ? 'secondary' : 'ghost'} size="icon" className="h-8 w-8" onClick={() => setViewMode('cards')}><LayoutGrid className="h-4 w-4" /></Button>
           <Button variant={viewMode === 'gantt' ? 'secondary' : 'ghost'} size="icon" className="h-8 w-8" onClick={() => setViewMode('gantt')}><GanttIcon className="h-4 w-4" /></Button>
         </div>
@@ -164,6 +210,7 @@ export default function Obras() {
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map(p => {
             const sc = statusConfig[p.status];
+            const StatusIcon = sc.icon;
             const isEditing = editingId === p.id;
 
             const handleStatusChange = async (newStatus: string) => {
@@ -191,45 +238,36 @@ export default function Obras() {
                     >
                       {p.name}
                     </h3>
-                    <div className="flex items-center gap-1.5">
-                      <Select value={p.status} onValueChange={handleStatusChange}>
-                        <SelectTrigger className="h-6 w-auto gap-1 border-0 p-0 shadow-none">
-                          <Badge variant={sc.variant} className="shrink-0 text-[10px] cursor-pointer">{sc.label}</Badge>
-                        </SelectTrigger>
-                        <SelectContent className="bg-popover z-50">
-                          {Object.entries(statusConfig).map(([k, v]) => (
-                            <SelectItem key={k} value={k}>{v.label}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
+                    <Select value={p.status} onValueChange={handleStatusChange}>
+                      <SelectTrigger className="h-6 w-auto gap-1 border-0 p-0 shadow-none">
+                        <Badge variant={sc.variant} className="shrink-0 text-[10px] cursor-pointer gap-1">
+                          <StatusIcon className="h-3 w-3" />
+                          {sc.label}
+                        </Badge>
+                      </SelectTrigger>
+                      <SelectContent className="bg-popover z-50">
+                        {pipelineOrder.map(k => (
+                          <SelectItem key={k} value={k}>{statusConfig[k].label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                   {p.address && <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{p.address}</div>}
                   {p.client_name && <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Users className="h-3 w-3" />{p.client_name}</div>}
                   {(p.start_date || p.end_date) && <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Calendar className="h-3 w-3" />{p.start_date || '?'} → {p.end_date || '?'}</div>}
 
-                  {/* Editable progress */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
                       <span>Progresso</span>
                       <div className="flex items-center gap-1">
                         <span className="font-medium">{p.progress_percent}%</span>
-                        <button
-                          onClick={(e) => { e.stopPropagation(); setEditingId(isEditing ? null : p.id); }}
-                          className="text-muted-foreground hover:text-primary"
-                        >
+                        <button onClick={(e) => { e.stopPropagation(); setEditingId(isEditing ? null : p.id); }} className="text-muted-foreground hover:text-primary">
                           <Pencil className="h-3 w-3" />
                         </button>
                       </div>
                     </div>
                     {isEditing ? (
-                      <Slider
-                        defaultValue={[p.progress_percent]}
-                        max={100}
-                        step={5}
-                        onValueCommit={handleProgressChange}
-                        className="py-1"
-                      />
+                      <Slider defaultValue={[p.progress_percent]} max={100} step={5} onValueCommit={handleProgressChange} className="py-1" />
                     ) : (
                       <Progress value={p.progress_percent} className="h-2" />
                     )}
@@ -269,6 +307,7 @@ export default function Obras() {
                     <div><span className="text-muted-foreground">Orçamento:</span> <span className="font-medium">{selectedProject.budget > 0 ? formatCurrency(selectedProject.budget) : '—'}</span></div>
                     <div><span className="text-muted-foreground">Início:</span> <span className="font-medium">{selectedProject.start_date || '—'}</span></div>
                     <div><span className="text-muted-foreground">Término:</span> <span className="font-medium">{selectedProject.end_date || '—'}</span></div>
+                    <div><span className="text-muted-foreground">Fase:</span> <span className="font-medium">{statusConfig[selectedProject.status as ProjectStatus]?.label || selectedProject.status}</span></div>
                   </div>
                   <div className="space-y-1">
                     <div className="flex justify-between text-sm"><span>Progresso geral</span><span className="font-medium">{selectedProject.progress_percent}%</span></div>

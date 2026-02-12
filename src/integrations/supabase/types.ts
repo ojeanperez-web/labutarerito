@@ -1168,7 +1168,16 @@ export type Database = {
       nr1_frequency: "once" | "recurring"
       nr1_severity: "low" | "medium" | "high" | "critical"
       nr1_status: "NEW" | "TRIAGED" | "IN_ACTION" | "CLOSED"
-      project_status: "PLANNING" | "IN_PROGRESS" | "COMPLETED" | "ON_HOLD"
+      project_status:
+        | "PLANNING"
+        | "IN_PROGRESS"
+        | "COMPLETED"
+        | "ON_HOLD"
+        | "MARKET_RESEARCH"
+        | "FEASIBILITY_STUDY"
+        | "MUNICIPAL_APPROVAL"
+        | "STATE_APPROVAL"
+        | "INCORPORATION"
       reminder_type: "water" | "stand_up" | "stretch" | "eyes_rest" | "breathe"
       task_priority: "low" | "medium" | "high" | "critical"
       task_status: "BACKLOG" | "TODO" | "DOING" | "BLOCKED" | "DONE"
@@ -1328,7 +1337,17 @@ export const Constants = {
       nr1_frequency: ["once", "recurring"],
       nr1_severity: ["low", "medium", "high", "critical"],
       nr1_status: ["NEW", "TRIAGED", "IN_ACTION", "CLOSED"],
-      project_status: ["PLANNING", "IN_PROGRESS", "COMPLETED", "ON_HOLD"],
+      project_status: [
+        "PLANNING",
+        "IN_PROGRESS",
+        "COMPLETED",
+        "ON_HOLD",
+        "MARKET_RESEARCH",
+        "FEASIBILITY_STUDY",
+        "MUNICIPAL_APPROVAL",
+        "STATE_APPROVAL",
+        "INCORPORATION",
+      ],
       reminder_type: ["water", "stand_up", "stretch", "eyes_rest", "breathe"],
       task_priority: ["low", "medium", "high", "critical"],
       task_status: ["BACKLOG", "TODO", "DOING", "BLOCKED", "DONE"],
