@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Moon, Heart, Shield } from 'lucide-react';
+import { Moon, Heart, Shield, CheckCircle2, ListChecks } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,6 +40,13 @@ function ScoreSelector({ value, onChange, label }: { value: number; onChange: (v
   );
 }
 
+interface WorkedTask {
+  id: string;
+  title: string;
+  status: string;
+  startedAt: string;
+}
+
 interface CheckoutData {
   dayScore: number;
   weightedTags: string[];
@@ -51,9 +58,10 @@ interface CheckoutModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSubmit: (data: CheckoutData) => void;
+  workedTasks?: WorkedTask[];
 }
 
-export default function CheckoutModal({ open, onOpenChange, onSubmit }: CheckoutModalProps) {
+export default function CheckoutModal({ open, onOpenChange, onSubmit, workedTasks = [] }: CheckoutModalProps) {
   const [step, setStep] = useState(0);
   const [dayScore, setDayScore] = useState(3);
   const [weightedTags, setWeightedTags] = useState<string[]>([]);
@@ -70,7 +78,6 @@ export default function CheckoutModal({ open, onOpenChange, onSubmit }: Checkout
     if (wantsNR1) {
       navigate('/nr1');
     }
-    // Reset
     setStep(0);
     setDayScore(3);
     setWeightedTags([]);
@@ -78,7 +85,23 @@ export default function CheckoutModal({ open, onOpenChange, onSubmit }: Checkout
     setWantsNR1(false);
   };
 
-  const totalSteps = 4;
+  const totalSteps = 5; // added task summary step
+
+  const statusLabel: Record<string, string> = {
+    DOING: 'Em andamento',
+    DONE: 'Concluída',
+    TODO: 'A fazer',
+    BLOCKED: 'Bloqueada',
+    BACKLOG: 'Backlog',
+  };
+
+  const statusColor: Record<string, string> = {
+    DOING: 'bg-status-doing/15 text-status-doing',
+    DONE: 'bg-status-done/15 text-status-done',
+    TODO: 'bg-status-todo/15 text-status-todo',
+    BLOCKED: 'bg-status-blocked/15 text-status-blocked',
+    BACKLOG: 'bg-muted text-muted-foreground',
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -106,11 +129,44 @@ export default function CheckoutModal({ open, onOpenChange, onSubmit }: Checkout
         </div>
 
         <div className="py-2">
+          {/* Step 0: Task summary */}
           {step === 0 && (
-            <ScoreSelector value={dayScore} onChange={setDayScore} label="Como foi o dia de verdade?" />
+            <div className="space-y-3">
+              <p className="text-sm font-medium flex items-center gap-1.5">
+                <ListChecks className="h-4 w-4 text-primary" />
+                Tarefas trabalhadas hoje
+              </p>
+              {workedTasks.length === 0 ? (
+                <div className="text-center py-4">
+                  <p className="text-sm text-muted-foreground">Nenhuma tarefa rastreada durante o rito.</p>
+                  <p className="text-[10px] text-muted-foreground mt-1">Mova tarefas para "Fazendo" na página de Tarefas para rastrear automaticamente.</p>
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-48 overflow-y-auto">
+                  {workedTasks.map(task => (
+                    <div key={task.id} className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/50">
+                      <CheckCircle2 className={`h-4 w-4 shrink-0 ${task.status === 'DONE' ? 'text-green-600' : 'text-muted-foreground'}`} />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{task.title}</p>
+                      </div>
+                      <Badge variant="secondary" className={`text-[10px] shrink-0 ${statusColor[task.status] || ''}`}>
+                        {statusLabel[task.status] || task.status}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <p className="text-[10px] text-muted-foreground text-center">
+                {workedTasks.length > 0 ? `${workedTasks.length} tarefa${workedTasks.length > 1 ? 's' : ''} trabalhada${workedTasks.length > 1 ? 's' : ''}` : ''}
+              </p>
+            </div>
           )}
 
           {step === 1 && (
+            <ScoreSelector value={dayScore} onChange={setDayScore} label="Como foi o dia de verdade?" />
+          )}
+
+          {step === 2 && (
             <div className="space-y-3">
               <p className="text-sm font-medium">O que pesou?</p>
               <div className="flex flex-wrap gap-2">
@@ -129,7 +185,7 @@ export default function CheckoutModal({ open, onOpenChange, onSubmit }: Checkout
             </div>
           )}
 
-          {step === 2 && (
+          {step === 3 && (
             <div className="space-y-3">
               <p className="text-sm font-medium flex items-center gap-1.5">
                 <Heart className="h-3.5 w-3.5 text-destructive" />
@@ -146,7 +202,7 @@ export default function CheckoutModal({ open, onOpenChange, onSubmit }: Checkout
             </div>
           )}
 
-          {step === 3 && (
+          {step === 4 && (
             <div className="space-y-4">
               <p className="text-sm font-medium">Quer registrar algo importante?</p>
               <p className="text-xs text-muted-foreground">
