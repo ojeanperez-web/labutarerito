@@ -1,102 +1,58 @@
 
 
-# Plano: Controle Orcamentario Avancado por Obra
+# Melhorar a ferramenta "Entrar em Flow"
 
 ## Problema Atual
-Hoje o sistema tem apenas um campo "budget" (orcamento global) por obra e medicoes simples. Nao existe quebra por categoria de custo, nem comparativo previsto vs. realizado por etapa, tornando impossivel identificar desvios antes que se tornem criticos.
+O timer de Flow e puramente visual -- nao conta o tempo de verdade. O `elapsed` nunca incrementa, os botoes de duracao nao resetam o timer, nao ha notificacao ao terminar, e nao e possivel vincular a sessao a uma tarefa especifica.
 
-## Solucao Proposta
+## Melhorias Propostas
 
-Criar um sistema de **Itens Orcamentarios** (Budget Items) vinculados a cada obra/etapa, permitindo:
-- Cadastrar o orcamento detalhado por categoria (materiais, mao de obra, equipamentos, etc.)
-- Registrar custos reais conforme vao acontecendo
-- Comparar previsto vs. realizado por categoria e por etapa
-- Visualizar desvios com alertas visuais
+### 1. Timer funcional com `setInterval`
+- Quando o usuario clicar "Entrar em Flow", iniciar um intervalo de 1 segundo que incrementa `elapsed` a cada minuto
+- Exibir minutos e segundos restantes no formato `MM:SS`
+- O progresso circular do SVG acompanha o tempo real
 
-### 1. Nova tabela no banco: `budget_items`
+### 2. Opcao de duracao customizada
+- Alem de 25 e 50 min, adicionar opcao de 15 min (sessao curta) e um campo para valor custom
+- Bloquear troca de duracao enquanto o timer estiver ativo
 
-Cada item representa uma linha do orcamento de uma obra:
+### 3. Vincular a uma tarefa
+- Adicionar um seletor (dropdown) acima do timer para escolher qual tarefa DOING sera o foco da sessao
+- Mostrar o nome da tarefa vinculada durante a sessao
 
-| Coluna | Tipo | Descricao |
-|---|---|---|
-| id | uuid | PK |
-| project_id | uuid | FK para projects |
-| phase_id | uuid (nullable) | FK para project_phases (opcional) |
-| category | text | Ex: "material", "mao_de_obra", "equipamento", "servico", "outros" |
-| description | text | Descricao do item |
-| planned_value | numeric | Valor orcado/previsto |
-| actual_value | numeric | Valor real gasto |
-| org_id | text | Org |
-| created_at / updated_at | timestamptz | Timestamps |
+### 4. Notificacao ao finalizar
+- Quando `elapsed >= focusMinutes`, pausar automaticamente, exibir um toast de parabens e tocar uma notificacao sonora (usando Audio API)
+- Sugerir uma pausa antes de iniciar outra sessao
 
-RLS: mesmas regras de projects (todos autenticados podem ver, Directors/Managers/Coordinators podem gerenciar).
+### 5. Contagem de sessoes e foco acumulado
+- Manter em estado local (e no RitoContext) o total de minutos focados e numero de sessoes concluidas no dia
+- Alimentar o card "Resumo de hoje" com o foco acumulado real em vez de "-- min"
 
-### 2. Nova aba "Orcamento" no detalhe da obra
-
-Dentro do dialog de detalhe da obra (`Obras.tsx`), adicionar uma aba **"Orcamento"** entre "Etapas" e "Tarefas" contendo:
-
-- **Resumo**: Cards com Orcado Total, Realizado Total, Saldo, e % de desvio
-- **Tabela de itens**: Lista todos os itens orcamentarios com colunas Categoria, Descricao, Etapa, Previsto, Realizado, Desvio (%), com cores indicativas (verde se dentro, amarelo se 10-20% acima, vermelho se >20%)
-- **Grafico de barras**: Previsto vs. Realizado agrupado por categoria
-- **Botao "Novo Item"**: Formulario para adicionar item orcamentario com categoria, descricao, etapa (opcional), valor previsto e valor realizado
-- **Edicao inline**: Clicar no valor realizado para atualizar diretamente
-
-### 3. Componente `ProjectBudgetManager`
-
-Novo componente `src/components/obras/ProjectBudgetManager.tsx` que recebe `projectId` e renderiza toda a interface da aba de orcamento.
-
-### 4. Hooks de dados
-
-Adicionar em `use-supabase-data.ts`:
-- `useBudgetItems(projectId)` - lista itens
-- `useCreateBudgetItem()` - cria item
-- `useUpdateBudgetItem()` - atualiza item (especialmente actual_value)
-- `useDeleteBudgetItem()` - remove item
-
-### 5. Card de desvio no card da obra
-
-No card de cada obra na listagem, mostrar um indicador visual de "saude financeira":
-- Circulo verde: realizado <= orcado
-- Circulo amarelo: realizado entre 100-110% do orcado
-- Circulo vermelho: realizado > 110% do orcado
+### 6. Botao de reset
+- Adicionar um botao para resetar o timer quando pausado (voltar ao inicio sem precisar trocar duracao)
 
 ---
 
 ## Detalhes Tecnicos
 
-**Migracao SQL:**
-```sql
-CREATE TABLE public.budget_items (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  project_id uuid NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE,
-  phase_id uuid REFERENCES public.project_phases(id) ON DELETE SET NULL,
-  category text NOT NULL DEFAULT 'outros',
-  description text NOT NULL DEFAULT '',
-  planned_value numeric NOT NULL DEFAULT 0,
-  actual_value numeric NOT NULL DEFAULT 0,
-  org_id text NOT NULL DEFAULT 'org-1',
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
+**Arquivo modificado:** `src/pages/MeuDia.tsx`
 
-ALTER TABLE public.budget_items ENABLE ROW LEVEL SECURITY;
+- Substituir os estados simples `focusActive` / `elapsed` por logica com `useEffect` + `setInterval` que incrementa `elapsed` a cada segundo
+- Mostrar tempo como `MM:SS` calculando `const remaining = focusMinutes * 60 - elapsedSeconds`
+- Progress SVG usa `elapsedSeconds / (focusMinutes * 60)` para proporcao correta
+- Ao atingir 0, auto-pausa + toast + som
 
-CREATE POLICY "Authenticated can view budget items"
-  ON public.budget_items FOR SELECT USING (true);
+**Arquivo modificado:** `src/contexts/RitoContext.tsx`
 
-CREATE POLICY "Directors/Managers can manage budget items"
-  ON public.budget_items FOR ALL
-  USING (has_role(auth.uid(), 'DIRECTOR') OR has_role(auth.uid(), 'MANAGER') OR has_role(auth.uid(), 'COORDINATOR'));
+- Adicionar campo `focusMinutesAccumulated: number` e `focusSessionsCount: number` ao estado
+- Adicionar metodo `addFocusSession(minutes: number)` que incrementa ambos
+- Persistir no localStorage junto com o resto do estado
 
-CREATE INDEX idx_budget_items_project ON public.budget_items(project_id);
-```
+**Componente do timer:**
+- Extrair logica do timer em componente proprio `src/components/wellbeing/FocusTimer.tsx` para manter `MeuDia.tsx` limpo
+- Props: `tasks` (lista de tarefas DOING), `onSessionComplete(minutes)`
+- Internamente gerencia: duracao selecionada, tarefa vinculada, estado do timer, elapsed seconds
 
-**Arquivos modificados/criados:**
-- `supabase/migrations/` - Nova migracao
-- `src/components/obras/ProjectBudgetManager.tsx` - Novo componente
-- `src/hooks/use-supabase-data.ts` - Novos hooks para budget_items
-- `src/pages/Obras.tsx` - Adicionar aba "Orcamento" no dialog de detalhe
-- `src/pages/Financeiro.tsx` - Atualizar para usar dados reais de budget_items no grafico e resumo
-
-**Categorias padrao:** Material, Mao de Obra, Equipamento, Servico Terceirizado, Outros
+**Resumo de hoje:**
+- O card de resumo passa a ler `focusMinutesAccumulated` e `focusSessionsCount` do RitoContext
 
