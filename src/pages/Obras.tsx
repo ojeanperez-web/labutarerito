@@ -16,7 +16,7 @@ import {
   LayoutGrid, GanttChart as GanttIcon, TrendingUp, FileCheck, Landmark, ScrollText,
   HardHat, PauseCircle, CheckCircle2, ClipboardList, BarChart3
 } from 'lucide-react';
-import { useProjects, useCreateProject, useUpdateProject, useAllProjectPhases } from '@/hooks/use-supabase-data';
+import { useProjects, useCreateProject, useUpdateProject, useAllProjectPhases, useTasks, useProfiles, useSquadMembers } from '@/hooks/use-supabase-data';
 import ProjectBudgetManager from '@/components/obras/ProjectBudgetManager';
 import GanttChart from '@/components/obras/GanttChart';
 import ProjectPhasesManager from '@/components/obras/ProjectPhasesManager';
@@ -47,6 +47,9 @@ function formatCurrency(value: number) {
 export default function Obras() {
   const { data: projects, isLoading } = useProjects();
   const { data: allPhases } = useAllProjectPhases();
+  const { data: allTasks } = useTasks();
+  const { data: allProfiles } = useProfiles();
+  const { data: allSquadMembers } = useSquadMembers();
   const createProject = useCreateProject();
   const updateProject = useUpdateProject();
   const { toast } = useToast();
@@ -363,10 +366,62 @@ export default function Obras() {
                   <ProjectBudgetManager projectId={selectedProject.id} />
                 </TabsContent>
                 <TabsContent value="tasks" className="pt-4">
-                  <p className="text-sm text-muted-foreground">As tarefas vinculadas a esta obra aparecerão aqui.</p>
+                  {(() => {
+                    const projectTasks = (allTasks || []).filter((t: any) => t.project_id === selectedProject.id);
+                    if (projectTasks.length === 0) return <p className="text-sm text-muted-foreground text-center py-4">Nenhuma tarefa vinculada a esta obra.</p>;
+                    const getProfile = (id: string) => (allProfiles || []).find((p: any) => p.id === id);
+                    const priorityColors: Record<string, string> = { critical: 'text-red-500', high: 'text-orange-500', medium: 'text-yellow-500', low: 'text-muted-foreground' };
+                    const statusLabels: Record<string, string> = { BACKLOG: 'Backlog', TODO: 'A fazer', DOING: 'Fazendo', BLOCKED: 'Bloqueada', DONE: 'Concluída' };
+                    return (
+                      <div className="space-y-2">
+                        <p className="text-xs text-muted-foreground">{projectTasks.length} tarefa{projectTasks.length > 1 ? 's' : ''}</p>
+                        {projectTasks.map((t: any) => {
+                          const owner = getProfile(t.owner_id);
+                          return (
+                            <div key={t.id} className="flex items-center gap-3 rounded-md border p-3">
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium truncate">{t.title}</p>
+                                <div className="flex items-center gap-2 mt-1">
+                                  <Badge variant="outline" className="text-[10px]">{statusLabels[t.status] || t.status}</Badge>
+                                  <span className={`text-[10px] font-medium ${priorityColors[t.priority] || ''}`}>{t.priority}</span>
+                                  {owner && <span className="text-[10px] text-muted-foreground">{owner.name}</span>}
+                                </div>
+                              </div>
+                              {t.due_date && <span className="text-[10px] text-muted-foreground shrink-0">{t.due_date}</span>}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
                 </TabsContent>
                 <TabsContent value="team" className="pt-4">
-                  <p className="text-sm text-muted-foreground">A equipe alocada nesta obra aparecerá aqui.</p>
+                  {(() => {
+                    const squadId = selectedProject.squad_id;
+                    if (!squadId) return <p className="text-sm text-muted-foreground text-center py-4">Nenhuma equipe vinculada a esta obra.</p>;
+                    const members = (allSquadMembers || []).filter((sm: any) => sm.squad_id === squadId);
+                    if (members.length === 0) return <p className="text-sm text-muted-foreground text-center py-4">Equipe sem membros.</p>;
+                    const getProfile = (id: string) => (allProfiles || []).find((p: any) => p.id === id);
+                    return (
+                      <div className="space-y-2">
+                        <p className="text-xs text-muted-foreground">{members.length} membro{members.length > 1 ? 's' : ''}</p>
+                        {members.map((sm: any) => {
+                          const profile = getProfile(sm.user_id);
+                          return (
+                            <div key={sm.id} className="flex items-center gap-3 rounded-md border p-3">
+                              <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-medium text-primary">
+                                {profile ? profile.name.split(' ').map((n: string) => n[0]).slice(0, 2).join('') : '?'}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium truncate">{profile?.name || 'Desconhecido'}</p>
+                                <p className="text-[10px] text-muted-foreground">{profile?.email || ''}</p>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
                 </TabsContent>
               </Tabs>
             </>
