@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -82,6 +83,20 @@ export default function Obras() {
 
   const totalBudget = allProjects.reduce((s, p) => s + p.budget, 0);
   const avgProgress = allProjects.length ? Math.round(allProjects.reduce((s, p) => s + p.progress_percent, 0) / allProjects.length) : 0;
+
+  const pieColors: Record<ProjectStatus, string> = {
+    MARKET_RESEARCH: '#6366f1', FEASIBILITY_STUDY: '#8b5cf6', MUNICIPAL_APPROVAL: '#f59e0b',
+    STATE_APPROVAL: '#f97316', INCORPORATION: '#06b6d4', PLANNING: '#3b82f6',
+    IN_PROGRESS: '#10b981', ON_HOLD: '#ef4444', COMPLETED: '#22c55e',
+  };
+
+  const pieData = useMemo(() =>
+    pipelineOrder.filter(s => statusCounts[s] > 0).map(s => ({
+      name: statusConfig[s].label, value: statusCounts[s], color: pieColors[s],
+    })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [statusCounts]
+  );
 
   const handleCreate = async () => {
     if (!form.name.trim()) return;
@@ -170,10 +185,37 @@ export default function Obras() {
         })}
       </div>
 
-      {/* Resumo financeiro */}
-      <div className="grid grid-cols-2 gap-4">
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Orçamento total</p><p className="text-xl font-bold truncate" title={formatCurrency(totalBudget)}>{formatCurrency(totalBudget)}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Progresso médio</p><p className="text-xl font-bold">{avgProgress}%</p></CardContent></Card>
+      {/* Pipeline Distribution Chart + Financial Summary */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <Card className="md:col-span-1">
+          <CardContent className="p-4">
+            <p className="text-xs font-medium text-muted-foreground mb-2">Distribuição por Fase</p>
+            {pieData.length > 0 ? (
+              <ResponsiveContainer width="100%" height={180}>
+                <PieChart>
+                  <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={40} outerRadius={70} paddingAngle={2} strokeWidth={0}>
+                    {pieData.map((entry, i) => (
+                      <Cell key={i} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(value: number, name: string) => [`${value} obra${value > 1 ? 's' : ''}`, name]} />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-8">Sem dados</p>
+            )}
+            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 justify-center">
+              {pieData.map(d => (
+                <div key={d.name} className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                  <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: d.color }} />
+                  {d.name}
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+        <Card><CardContent className="p-4 flex flex-col justify-center"><p className="text-xs text-muted-foreground">Orçamento total</p><p className="text-xl font-bold truncate" title={formatCurrency(totalBudget)}>{formatCurrency(totalBudget)}</p></CardContent></Card>
+        <Card><CardContent className="p-4 flex flex-col justify-center"><p className="text-xs text-muted-foreground">Progresso médio</p><p className="text-xl font-bold">{avgProgress}%</p></CardContent></Card>
       </div>
 
       {/* Filtros */}
