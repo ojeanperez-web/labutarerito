@@ -131,10 +131,14 @@ export default function Obras() {
           <h1 className="font-display text-2xl font-bold">Obras & Projetos</h1>
           <p className="text-sm text-muted-foreground">Pipeline completo dos empreendimentos</p>
         </div>
-        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="gap-2"><Plus className="h-4 w-4" /> Nova Obra</Button>
-          </DialogTrigger>
+        <div className="flex gap-2">
+          <Button variant="outline" className="gap-2" onClick={() => setWbsModalOpen(true)}>
+            <TreePine className="h-4 w-4" /> Importar EAP
+          </Button>
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="gap-2"><Plus className="h-4 w-4" /> Nova Obra</Button>
+            </DialogTrigger>
           <DialogContent>
             <DialogHeader><DialogTitle>Nova Obra / Projeto</DialogTitle></DialogHeader>
             <div className="space-y-4 pt-2">
