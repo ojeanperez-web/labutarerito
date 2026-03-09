@@ -14,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   Plus, Building2, MapPin, Calendar, Users, Search, Filter, Loader2, Pencil,
   LayoutGrid, GanttChart as GanttIcon, TrendingUp, FileCheck, Landmark, ScrollText,
-  HardHat, PauseCircle, CheckCircle2, ClipboardList, BarChart3
+  HardHat, PauseCircle, CheckCircle2, ClipboardList, BarChart3, TreePine
 } from 'lucide-react';
 import { useProjects, useCreateProject, useUpdateProject, useAllProjectPhases, useTasks, useProfiles, useSquadMembers } from '@/hooks/use-supabase-data';
 import ProjectBudgetManager from '@/components/obras/ProjectBudgetManager';
