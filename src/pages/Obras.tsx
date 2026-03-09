@@ -20,6 +20,7 @@ import { useProjects, useCreateProject, useUpdateProject, useAllProjectPhases, u
 import ProjectBudgetManager from '@/components/obras/ProjectBudgetManager';
 import GanttChart from '@/components/obras/GanttChart';
 import ProjectPhasesManager from '@/components/obras/ProjectPhasesManager';
+import WBSImportModal from '@/components/obras/WBSImportModal';
 import { useToast } from '@/hooks/use-toast';
 import type { ProjectStatus } from '@/types';
 
