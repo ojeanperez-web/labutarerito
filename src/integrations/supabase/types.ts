@@ -1123,6 +1123,39 @@ export type Database = {
         }
         Relationships: []
       }
+      wbs_templates: {
+        Row: {
+          created_at: string
+          created_by: string
+          description: string
+          emoji: string
+          id: string
+          label: string
+          org_id: string
+          themes: Json
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          description?: string
+          emoji?: string
+          id?: string
+          label: string
+          org_id?: string
+          themes?: Json
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          description?: string
+          emoji?: string
+          id?: string
+          label?: string
+          org_id?: string
+          themes?: Json
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
