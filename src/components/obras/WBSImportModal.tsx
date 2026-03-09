@@ -4,17 +4,12 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { useProjects, useCreateProjectPhase, useCreateTask } from '@/hooks/use-supabase-data';
-import { Upload, Loader2, Trash2, ChevronRight, ChevronDown, FileUp, TreePine } from 'lucide-react';
+import { Upload, Loader2, Trash2, ChevronRight, ChevronDown, FileUp, TreePine, LayoutTemplate, Image } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-
-interface WBSNode {
-  code: string;
-  name: string;
-  children?: WBSNode[];
-  _removed?: boolean;
-}
+import { wbsTemplates, type WBSNode } from '@/data/wbs-templates';
 
 interface WBSImportModalProps {
   open: boolean;
@@ -86,6 +81,13 @@ function collectLeafTasks(nodes: WBSNode[], result: { code: string; name: string
   return result;
 }
 
+function deepClone(nodes: WBSNode[]): WBSNode[] {
+  return nodes.map(n => ({
+    ...n,
+    children: n.children ? deepClone(n.children) : undefined,
+  }));
+}
+
 export default function WBSImportModal({ open, onOpenChange, preselectedProjectId }: WBSImportModalProps) {
   const { toast } = useToast();
   const { data: projects } = useProjects();
@@ -97,6 +99,7 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
   const [importing, setImporting] = useState(false);
   const [wbs, setWbs] = useState<WBSNode[] | null>(null);
   const [projectId, setProjectId] = useState(preselectedProjectId || '');
+  const [activeTab, setActiveTab] = useState<string>('templates');
 
   const handleFiles = useCallback(async (files: FileList | null) => {
     if (!files) return;
@@ -129,6 +132,13 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
     }
   };
 
+  const handleSelectTemplate = (templateId: string) => {
+    const template = wbsTemplates.find(t => t.id === templateId);
+    if (!template) return;
+    setWbs(deepClone(template.themes));
+    toast({ title: `Template "${template.label}" carregado com ${countNodes(template.themes)} itens.` });
+  };
+
   const handleRemoveNode = (code: string) => {
     if (!wbs) return;
     const markRemoved = (nodes: WBSNode[]): WBSNode[] =>
@@ -143,7 +153,6 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
     }
     setImporting(true);
     try {
-      // Create phases for top-level themes
       const activeThemes = wbs.filter(t => !t._removed);
       for (let i = 0; i < activeThemes.length; i++) {
         const theme = activeThemes[i];
@@ -154,7 +163,6 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
         });
       }
 
-      // Create tasks for leaf nodes
       const leaves = collectLeafTasks(wbs);
       for (const leaf of leaves) {
         await createTask.mutateAsync({
@@ -187,58 +195,102 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
         </DialogHeader>
 
         <div className="space-y-4 flex-1 overflow-hidden flex flex-col">
-          {/* Step 1: Upload */}
+          {/* Source selection (templates vs image) */}
           {!wbs && (
-            <>
-              <div
-                className="border-2 border-dashed rounded-lg p-8 text-center cursor-pointer hover:border-primary/50 transition-colors"
-                onDragOver={e => { e.preventDefault(); e.stopPropagation(); }}
-                onDrop={e => { e.preventDefault(); e.stopPropagation(); handleFiles(e.dataTransfer.files); }}
-                onClick={() => document.getElementById('wbs-file-input')?.click()}
-              >
-                <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-                <p className="text-sm text-muted-foreground">
-                  Arraste imagens da EAP aqui ou clique para selecionar
-                </p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Suporta múltiplas imagens (PNG, JPG)
-                </p>
-                <input
-                  id="wbs-file-input"
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="hidden"
-                  onChange={e => handleFiles(e.target.files)}
-                />
-              </div>
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="templates" className="gap-1.5">
+                  <LayoutTemplate className="h-4 w-4" />
+                  Templates
+                </TabsTrigger>
+                <TabsTrigger value="image" className="gap-1.5">
+                  <Image className="h-4 w-4" />
+                  Analisar Imagem
+                </TabsTrigger>
+              </TabsList>
 
-              {images.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {images.map((img, i) => (
-                    <div key={i} className="relative group">
-                      <img src={img} alt={`EAP ${i + 1}`} className="h-20 w-20 rounded border object-cover" />
+              <TabsContent value="templates" className="flex-1 overflow-hidden flex flex-col mt-3">
+                <p className="text-sm text-muted-foreground mb-3">
+                  Escolha um modelo de EAP pronto por tipo de obra:
+                </p>
+                <ScrollArea className="flex-1 min-h-0 max-h-[400px]">
+                  <div className="grid gap-2 pr-3">
+                    {wbsTemplates.map(t => (
                       <button
-                        className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground rounded-full h-4 w-4 flex items-center justify-center text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={() => setImages(prev => prev.filter((_, idx) => idx !== i))}
-                      >×</button>
-                    </div>
-                  ))}
-                </div>
-              )}
+                        key={t.id}
+                        onClick={() => handleSelectTemplate(t.id)}
+                        className="flex items-start gap-3 p-3 rounded-lg border text-left hover:border-primary/50 hover:bg-muted/30 transition-colors group"
+                      >
+                        <span className="text-2xl shrink-0">{t.emoji}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-medium text-sm group-hover:text-primary transition-colors">
+                            {t.label}
+                          </div>
+                          <div className="text-xs text-muted-foreground mt-0.5">
+                            {t.description}
+                          </div>
+                          <div className="text-xs text-muted-foreground mt-1">
+                            {countNodes(t.themes)} itens · {t.themes.length} fases
+                          </div>
+                        </div>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0 mt-1 opacity-0 group-hover:opacity-100 transition-opacity" />
+                      </button>
+                    ))}
+                  </div>
+                </ScrollArea>
+              </TabsContent>
 
-              <Button
-                className="w-full gap-2"
-                onClick={handleAnalyze}
-                disabled={images.length === 0 || analyzing}
-              >
-                {analyzing ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
-                {analyzing ? 'Analisando com IA...' : `Analisar ${images.length} imagem(ns)`}
-              </Button>
-            </>
+              <TabsContent value="image" className="flex-1 flex flex-col mt-3 space-y-3">
+                <div
+                  className="border-2 border-dashed rounded-lg p-8 text-center cursor-pointer hover:border-primary/50 transition-colors"
+                  onDragOver={e => { e.preventDefault(); e.stopPropagation(); }}
+                  onDrop={e => { e.preventDefault(); e.stopPropagation(); handleFiles(e.dataTransfer.files); }}
+                  onClick={() => document.getElementById('wbs-file-input')?.click()}
+                >
+                  <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+                  <p className="text-sm text-muted-foreground">
+                    Arraste imagens da EAP aqui ou clique para selecionar
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Suporta múltiplas imagens (PNG, JPG)
+                  </p>
+                  <input
+                    id="wbs-file-input"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={e => handleFiles(e.target.files)}
+                  />
+                </div>
+
+                {images.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {images.map((img, i) => (
+                      <div key={i} className="relative group">
+                        <img src={img} alt={`EAP ${i + 1}`} className="h-20 w-20 rounded border object-cover" />
+                        <button
+                          className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground rounded-full h-4 w-4 flex items-center justify-center text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"
+                          onClick={() => setImages(prev => prev.filter((_, idx) => idx !== i))}
+                        >×</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <Button
+                  className="w-full gap-2"
+                  onClick={handleAnalyze}
+                  disabled={images.length === 0 || analyzing}
+                >
+                  {analyzing ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
+                  {analyzing ? 'Analisando com IA...' : `Analisar ${images.length} imagem(ns)`}
+                </Button>
+              </TabsContent>
+            </Tabs>
           )}
 
-          {/* Step 2: Preview & Import */}
+          {/* Preview & Import */}
           {wbs && (
             <>
               <div className="flex items-center justify-between">
