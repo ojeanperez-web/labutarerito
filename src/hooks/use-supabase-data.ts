@@ -695,3 +695,49 @@ export function useDeleteBudgetItem() {
     },
   });
 }
+
+// ─── WBS Templates ───
+export function useWbsTemplates() {
+  return useQuery({
+    queryKey: ['wbs-templates'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('wbs_templates' as any)
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data as any[];
+    },
+  });
+}
+
+export function useCreateWbsTemplate() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (template: { label: string; emoji: string; description: string; themes: any; created_by: string }) => {
+      const { data, error } = await supabase
+        .from('wbs_templates' as any)
+        .insert([template])
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['wbs-templates'] });
+    },
+  });
+}
+
+export function useDeleteWbsTemplate() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('wbs_templates' as any).delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['wbs-templates'] });
+    },
+  });
+}

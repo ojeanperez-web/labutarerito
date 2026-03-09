@@ -3,11 +3,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { useProjects, useCreateProjectPhase, useCreateTask } from '@/hooks/use-supabase-data';
-import { Upload, Loader2, Trash2, ChevronRight, ChevronDown, FileUp, TreePine, LayoutTemplate, Image } from 'lucide-react';
+import { useProjects, useCreateProjectPhase, useCreateTask, useWbsTemplates, useCreateWbsTemplate, useDeleteWbsTemplate } from '@/hooks/use-supabase-data';
+import { useAuth } from '@/contexts/AuthContext';
+import { Upload, Loader2, Trash2, ChevronRight, ChevronDown, FileUp, TreePine, LayoutTemplate, Image, Save, BookmarkPlus } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { wbsTemplates, type WBSNode } from '@/data/wbs-templates';
 
@@ -88,11 +90,25 @@ function deepClone(nodes: WBSNode[]): WBSNode[] {
   }));
 }
 
+function stripRemoved(nodes: WBSNode[]): WBSNode[] {
+  return nodes
+    .filter(n => !n._removed)
+    .map(n => ({
+      code: n.code,
+      name: n.name,
+      children: n.children ? stripRemoved(n.children) : undefined,
+    }));
+}
+
 export default function WBSImportModal({ open, onOpenChange, preselectedProjectId }: WBSImportModalProps) {
   const { toast } = useToast();
+  const { user } = useAuth();
   const { data: projects } = useProjects();
+  const { data: savedTemplates } = useWbsTemplates();
   const createPhase = useCreateProjectPhase();
   const createTask = useCreateTask();
+  const createWbsTemplate = useCreateWbsTemplate();
+  const deleteWbsTemplate = useDeleteWbsTemplate();
 
   const [images, setImages] = useState<string[]>([]);
   const [analyzing, setAnalyzing] = useState(false);
@@ -100,6 +116,13 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
   const [wbs, setWbs] = useState<WBSNode[] | null>(null);
   const [projectId, setProjectId] = useState(preselectedProjectId || '');
   const [activeTab, setActiveTab] = useState<string>('templates');
+
+  // Save as template state
+  const [showSaveForm, setShowSaveForm] = useState(false);
+  const [saveLabel, setSaveLabel] = useState('');
+  const [saveEmoji, setSaveEmoji] = useState('📋');
+  const [saveDescription, setSaveDescription] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const handleFiles = useCallback(async (files: FileList | null) => {
     if (!files) return;
@@ -139,11 +162,47 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
     toast({ title: `Template "${template.label}" carregado com ${countNodes(template.themes)} itens.` });
   };
 
+  const handleSelectSavedTemplate = (template: any) => {
+    setWbs(deepClone(template.themes));
+    toast({ title: `Template "${template.label}" carregado com ${countNodes(template.themes)} itens.` });
+  };
+
   const handleRemoveNode = (code: string) => {
     if (!wbs) return;
     const markRemoved = (nodes: WBSNode[]): WBSNode[] =>
       nodes.map(n => n.code === code ? { ...n, _removed: true } : { ...n, children: n.children ? markRemoved(n.children) : undefined });
     setWbs(markRemoved(wbs));
+  };
+
+  const handleSaveAsTemplate = async () => {
+    if (!wbs || !user || !saveLabel.trim()) return;
+    setSaving(true);
+    try {
+      await createWbsTemplate.mutateAsync({
+        label: saveLabel.trim(),
+        emoji: saveEmoji || '📋',
+        description: saveDescription.trim(),
+        themes: stripRemoved(wbs),
+        created_by: user.id,
+      });
+      toast({ title: 'Template salvo com sucesso!' });
+      setShowSaveForm(false);
+      setSaveLabel('');
+      setSaveDescription('');
+    } catch (e: any) {
+      toast({ title: 'Erro ao salvar template', description: e.message, variant: 'destructive' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteSavedTemplate = async (id: string) => {
+    try {
+      await deleteWbsTemplate.mutateAsync(id);
+      toast({ title: 'Template removido.' });
+    } catch (e: any) {
+      toast({ title: 'Erro ao remover', description: e.message, variant: 'destructive' });
+    }
   };
 
   const handleImport = async () => {
@@ -215,6 +274,48 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
                 </p>
                 <ScrollArea className="flex-1 min-h-0 max-h-[400px]">
                   <div className="grid gap-2 pr-3">
+                    {/* Saved custom templates */}
+                    {savedTemplates && savedTemplates.length > 0 && (
+                      <>
+                        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mt-1 mb-1">
+                          Seus Templates
+                        </div>
+                        {savedTemplates.map((t: any) => (
+                          <div key={t.id} className="flex items-start gap-3 p-3 rounded-lg border text-left hover:border-primary/50 hover:bg-muted/30 transition-colors group">
+                            <button
+                              onClick={() => handleSelectSavedTemplate(t)}
+                              className="flex items-start gap-3 flex-1 text-left min-w-0"
+                            >
+                              <span className="text-2xl shrink-0">{t.emoji}</span>
+                              <div className="min-w-0 flex-1">
+                                <div className="font-medium text-sm group-hover:text-primary transition-colors">
+                                  {t.label}
+                                </div>
+                                {t.description && (
+                                  <div className="text-xs text-muted-foreground mt-0.5">
+                                    {t.description}
+                                  </div>
+                                )}
+                                <div className="text-xs text-muted-foreground mt-1">
+                                  {countNodes(t.themes)} itens · {(t.themes as WBSNode[]).length} fases
+                                </div>
+                              </div>
+                            </button>
+                            <button
+                              onClick={() => handleDeleteSavedTemplate(t.id)}
+                              className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity shrink-0 mt-1"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ))}
+                        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mt-3 mb-1">
+                          Templates Padrão
+                        </div>
+                      </>
+                    )}
+
+                    {/* Built-in templates */}
                     {wbsTemplates.map(t => (
                       <button
                         key={t.id}
@@ -297,7 +398,7 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
                 <p className="text-sm text-muted-foreground">
                   {countNodes(wbs)} itens encontrados. Remova os que não deseja importar.
                 </p>
-                <Button variant="outline" size="sm" onClick={() => { setWbs(null); setImages([]); }}>
+                <Button variant="outline" size="sm" onClick={() => { setWbs(null); setImages([]); setShowSaveForm(false); }}>
                   Recomeçar
                 </Button>
               </div>
@@ -307,6 +408,56 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
                   <TreeNode key={theme.code} node={theme} onRemove={handleRemoveNode} />
                 ))}
               </ScrollArea>
+
+              {/* Save as template */}
+              {!showSaveForm ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-2 self-start"
+                  onClick={() => setShowSaveForm(true)}
+                >
+                  <BookmarkPlus className="h-4 w-4" />
+                  Salvar como Template
+                </Button>
+              ) : (
+                <div className="border rounded-lg p-3 space-y-2 bg-muted/30">
+                  <div className="flex items-center gap-2">
+                    <Input
+                      placeholder="Emoji"
+                      value={saveEmoji}
+                      onChange={e => setSaveEmoji(e.target.value)}
+                      className="w-16 text-center"
+                      maxLength={2}
+                    />
+                    <Input
+                      placeholder="Nome do template *"
+                      value={saveLabel}
+                      onChange={e => setSaveLabel(e.target.value)}
+                      className="flex-1"
+                    />
+                  </div>
+                  <Input
+                    placeholder="Descrição (opcional)"
+                    value={saveDescription}
+                    onChange={e => setSaveDescription(e.target.value)}
+                  />
+                  <div className="flex gap-2 justify-end">
+                    <Button variant="ghost" size="sm" onClick={() => setShowSaveForm(false)}>
+                      Cancelar
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="gap-1.5"
+                      onClick={handleSaveAsTemplate}
+                      disabled={saving || !saveLabel.trim()}
+                    >
+                      {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                      Salvar
+                    </Button>
+                  </div>
+                </div>
+              )}
 
               <div className="space-y-2">
                 <Label>Projeto destino</Label>
