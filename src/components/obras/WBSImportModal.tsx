@@ -1,0 +1,287 @@
+import { useState, useCallback } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { useToast } from '@/hooks/use-toast';
+import { useProjects, useCreateProjectPhase, useCreateTask } from '@/hooks/use-supabase-data';
+import { Upload, Loader2, Trash2, ChevronRight, ChevronDown, FileUp, TreePine } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+
+interface WBSNode {
+  code: string;
+  name: string;
+  children?: WBSNode[];
+  _removed?: boolean;
+}
+
+interface WBSImportModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  preselectedProjectId?: string;
+}
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function TreeNode({ node, depth = 0, onRemove }: { node: WBSNode; depth?: number; onRemove: (code: string) => void }) {
+  const [expanded, setExpanded] = useState(true);
+  const hasChildren = node.children && node.children.filter(c => !c._removed).length > 0;
+
+  if (node._removed) return null;
+
+  return (
+    <div>
+      <div
+        className="flex items-center gap-1.5 py-1 px-1 rounded hover:bg-muted/50 group"
+        style={{ paddingLeft: `${depth * 20 + 4}px` }}
+      >
+        {hasChildren ? (
+          <button onClick={() => setExpanded(!expanded)} className="shrink-0 text-muted-foreground hover:text-foreground">
+            {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+          </button>
+        ) : (
+          <span className="w-3.5 shrink-0" />
+        )}
+        <span className="text-xs font-mono text-muted-foreground shrink-0">{node.code}</span>
+        <span className="text-sm flex-1 truncate">{node.name}</span>
+        <button
+          onClick={() => onRemove(node.code)}
+          className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
+      {expanded && hasChildren && node.children!.map(child => (
+        <TreeNode key={child.code} node={child} depth={depth + 1} onRemove={onRemove} />
+      ))}
+    </div>
+  );
+}
+
+function countNodes(nodes: WBSNode[]): number {
+  return nodes.reduce((sum, n) => {
+    if (n._removed) return sum;
+    return sum + 1 + (n.children ? countNodes(n.children) : 0);
+  }, 0);
+}
+
+function collectLeafTasks(nodes: WBSNode[], result: { code: string; name: string }[] = []): { code: string; name: string }[] {
+  for (const n of nodes) {
+    if (n._removed) continue;
+    const activeChildren = n.children?.filter(c => !c._removed) || [];
+    if (activeChildren.length === 0) {
+      result.push({ code: n.code, name: n.name });
+    } else {
+      collectLeafTasks(activeChildren, result);
+    }
+  }
+  return result;
+}
+
+export default function WBSImportModal({ open, onOpenChange, preselectedProjectId }: WBSImportModalProps) {
+  const { toast } = useToast();
+  const { data: projects } = useProjects();
+  const createPhase = useCreateProjectPhase();
+  const createTask = useCreateTask();
+
+  const [images, setImages] = useState<string[]>([]);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [wbs, setWbs] = useState<WBSNode[] | null>(null);
+  const [projectId, setProjectId] = useState(preselectedProjectId || '');
+
+  const handleFiles = useCallback(async (files: FileList | null) => {
+    if (!files) return;
+    const newImages: string[] = [];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      if (!f.type.startsWith('image/')) continue;
+      newImages.push(await fileToBase64(f));
+    }
+    setImages(prev => [...prev, ...newImages]);
+  }, []);
+
+  const handleAnalyze = async () => {
+    if (images.length === 0) return;
+    setAnalyzing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('extract-wbs', {
+        body: { images },
+      });
+
+      if (error) throw new Error(error.message || 'Erro ao analisar imagens');
+      if (data?.error) throw new Error(data.error);
+
+      setWbs(data.themes || []);
+      toast({ title: `${countNodes(data.themes || [])} itens extraídos da EAP!` });
+    } catch (e: any) {
+      toast({ title: 'Erro na análise', description: e.message, variant: 'destructive' });
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handleRemoveNode = (code: string) => {
+    if (!wbs) return;
+    const markRemoved = (nodes: WBSNode[]): WBSNode[] =>
+      nodes.map(n => n.code === code ? { ...n, _removed: true } : { ...n, children: n.children ? markRemoved(n.children) : undefined });
+    setWbs(markRemoved(wbs));
+  };
+
+  const handleImport = async () => {
+    if (!wbs || !projectId) {
+      toast({ title: 'Selecione um projeto antes de importar.', variant: 'destructive' });
+      return;
+    }
+    setImporting(true);
+    try {
+      // Create phases for top-level themes
+      const activeThemes = wbs.filter(t => !t._removed);
+      for (let i = 0; i < activeThemes.length; i++) {
+        const theme = activeThemes[i];
+        await createPhase.mutateAsync({
+          project_id: projectId,
+          name: `${theme.code} - ${theme.name}`,
+          sort_order: i,
+        });
+      }
+
+      // Create tasks for leaf nodes
+      const leaves = collectLeafTasks(wbs);
+      for (const leaf of leaves) {
+        await createTask.mutateAsync({
+          title: `${leaf.code} - ${leaf.name}`,
+          project_id: projectId,
+          status: 'BACKLOG',
+          priority: 'medium',
+        });
+      }
+
+      toast({ title: `Importação concluída!`, description: `${activeThemes.length} fases e ${leaves.length} tarefas criadas.` });
+      onOpenChange(false);
+      setWbs(null);
+      setImages([]);
+    } catch (e: any) {
+      toast({ title: 'Erro ao importar', description: e.message, variant: 'destructive' });
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <TreePine className="h-5 w-5 text-primary" />
+            Importar EAP / WBS
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4 flex-1 overflow-hidden flex flex-col">
+          {/* Step 1: Upload */}
+          {!wbs && (
+            <>
+              <div
+                className="border-2 border-dashed rounded-lg p-8 text-center cursor-pointer hover:border-primary/50 transition-colors"
+                onDragOver={e => { e.preventDefault(); e.stopPropagation(); }}
+                onDrop={e => { e.preventDefault(); e.stopPropagation(); handleFiles(e.dataTransfer.files); }}
+                onClick={() => document.getElementById('wbs-file-input')?.click()}
+              >
+                <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+                <p className="text-sm text-muted-foreground">
+                  Arraste imagens da EAP aqui ou clique para selecionar
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Suporta múltiplas imagens (PNG, JPG)
+                </p>
+                <input
+                  id="wbs-file-input"
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={e => handleFiles(e.target.files)}
+                />
+              </div>
+
+              {images.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {images.map((img, i) => (
+                    <div key={i} className="relative group">
+                      <img src={img} alt={`EAP ${i + 1}`} className="h-20 w-20 rounded border object-cover" />
+                      <button
+                        className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground rounded-full h-4 w-4 flex items-center justify-center text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={() => setImages(prev => prev.filter((_, idx) => idx !== i))}
+                      >×</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <Button
+                className="w-full gap-2"
+                onClick={handleAnalyze}
+                disabled={images.length === 0 || analyzing}
+              >
+                {analyzing ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
+                {analyzing ? 'Analisando com IA...' : `Analisar ${images.length} imagem(ns)`}
+              </Button>
+            </>
+          )}
+
+          {/* Step 2: Preview & Import */}
+          {wbs && (
+            <>
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-muted-foreground">
+                  {countNodes(wbs)} itens encontrados. Remova os que não deseja importar.
+                </p>
+                <Button variant="outline" size="sm" onClick={() => { setWbs(null); setImages([]); }}>
+                  Recomeçar
+                </Button>
+              </div>
+
+              <ScrollArea className="flex-1 border rounded-lg p-2 min-h-[200px] max-h-[400px]">
+                {wbs.map(theme => (
+                  <TreeNode key={theme.code} node={theme} onRemove={handleRemoveNode} />
+                ))}
+              </ScrollArea>
+
+              <div className="space-y-2">
+                <Label>Projeto destino</Label>
+                <Select value={projectId} onValueChange={setProjectId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecione o projeto..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(projects as any[] || []).map(p => (
+                      <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <Button
+                className="w-full gap-2"
+                onClick={handleImport}
+                disabled={importing || !projectId}
+              >
+                {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <TreePine className="h-4 w-4" />}
+                {importing ? 'Importando...' : 'Importar para Projeto'}
+              </Button>
+            </>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
