@@ -389,6 +389,8 @@ export default function Obras() {
                     const projectTasks = (allTasks || []).filter((t: any) => t.project_id === selectedProject.id);
                     if (projectTasks.length === 0) return <p className="text-sm text-muted-foreground text-center py-4">Nenhuma tarefa vinculada a esta obra.</p>;
                     const getProfile = (id: string) => (allProfiles || []).find((p: any) => p.id === id);
+                    const maxDueDate = projectTasks.filter((t: any) => t.due_date && t.status !== 'DONE').reduce((max: string | null, t: any) => (!max || t.due_date > max) ? t.due_date : max, null);
+
                     const priorityColors: Record<string, string> = { critical: 'text-red-500', high: 'text-orange-500', medium: 'text-yellow-500', low: 'text-muted-foreground' };
                     const statusLabels: Record<string, string> = { BACKLOG: 'Backlog', TODO: 'A fazer', DOING: 'Fazendo', BLOCKED: 'Bloqueada', DONE: 'Concluída' };
                     return (
