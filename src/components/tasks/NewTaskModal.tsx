@@ -172,7 +172,7 @@ export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus 
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
-          <Button onClick={handleSubmit} disabled={!title.trim()}>Criar Tarefa</Button>
+          <Button onClick={handleSubmit} disabled={!title.trim() || !dueDate}>Criar Tarefa</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
