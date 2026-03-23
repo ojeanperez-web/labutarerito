@@ -214,6 +214,55 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
     }
     setImporting(true);
     try {
+      // Get project's squad and its members for auto-assignment
+      const project = (projects as any[] || []).find(p => p.id === projectId);
+      const projectSquadId = project?.squad_id;
+
+      // Fetch squad members and their roles for auto-assignment
+      let coordinatorProfileId: string | null = null;
+      let collaboratorProfileIds: string[] = [];
+
+      if (projectSquadId) {
+        const { data: members } = await supabase
+          .from('squad_members')
+          .select('user_id')
+          .eq('squad_id', projectSquadId);
+
+        if (members && members.length > 0) {
+          // Get profiles and roles for these members
+          const memberUserIds = members.map(m => m.user_id);
+          const { data: memberProfiles } = await supabase
+            .from('profiles')
+            .select('id, user_id')
+            .in('user_id', memberUserIds);
+
+          const { data: memberRoles } = await supabase
+            .from('user_roles')
+            .select('user_id, role')
+            .in('user_id', memberUserIds);
+
+          const rolesMap = new Map((memberRoles || []).map(r => [r.user_id, r.role]));
+          const profilesMap = new Map((memberProfiles || []).map(p => [p.user_id, p.id]));
+
+          // Coordinator becomes owner, collaborators become collaborator_ids
+          for (const uid of memberUserIds) {
+            const role = rolesMap.get(uid);
+            const profileId = profilesMap.get(uid);
+            if (!profileId) continue;
+            if (role === 'COORDINATOR' && !coordinatorProfileId) {
+              coordinatorProfileId = profileId;
+            } else if (role === 'COLLABORATOR') {
+              collaboratorProfileIds.push(profileId);
+            }
+          }
+        }
+      }
+
+      // Also try to match task names to squad names for task_squads auto-linking
+      const squadNameMap = new Map(
+        (allSquads as any[] || []).map((s: any) => [s.name.toLowerCase(), s.id])
+      );
+
       const activeThemes = wbs.filter(t => !t._removed);
       for (let i = 0; i < activeThemes.length; i++) {
         const theme = activeThemes[i];
@@ -226,15 +275,47 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
 
       const leaves = collectLeafTasks(wbs);
       for (const leaf of leaves) {
-        await createTask.mutateAsync({
+        const taskData: Record<string, any> = {
           title: `${leaf.code} - ${leaf.name}`,
           project_id: projectId,
-          status: 'BACKLOG',
-          priority: 'medium',
-        });
+          status: 'BACKLOG' as const,
+          priority: 'medium' as const,
+          squad_id: projectSquadId || null,
+        };
+
+        if (coordinatorProfileId) {
+          taskData.owner_id = coordinatorProfileId;
+        }
+        if (collaboratorProfileIds.length > 0) {
+          taskData.collaborator_ids = collaboratorProfileIds;
+        }
+
+        const newTask = await createTask.mutateAsync(taskData);
+
+        // Auto-link squads based on task name matching
+        if (newTask?.id) {
+          const taskNameLower = leaf.name.toLowerCase();
+          for (const [squadName, squadId] of squadNameMap) {
+            if (taskNameLower.includes(squadName) || squadName.includes(taskNameLower)) {
+              try {
+                await addTaskSquad.mutateAsync({ task_id: newTask.id, squad_id: squadId });
+              } catch {
+                // ignore duplicate or permission errors
+              }
+            }
+          }
+          // Also link project's squad if exists
+          if (projectSquadId) {
+            try {
+              await addTaskSquad.mutateAsync({ task_id: newTask.id, squad_id: projectSquadId });
+            } catch {
+              // ignore duplicate
+            }
+          }
+        }
       }
 
-      toast({ title: `Importação concluída!`, description: `${activeThemes.length} fases e ${leaves.length} tarefas criadas.` });
+      toast({ title: `Importação concluída!`, description: `${activeThemes.length} fases e ${leaves.length} tarefas criadas com atribuição automática.` });
       onOpenChange(false);
       setWbs(null);
       setImages([]);
