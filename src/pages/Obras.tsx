@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useProjects, useCreateProject, useUpdateProject, useAllProjectPhases, useTasks, useProfiles, useSquadMembers } from '@/hooks/use-supabase-data';
 import ProjectBudgetManager from '@/components/obras/ProjectBudgetManager';
+import DeadlineCompatibility from '@/components/obras/DeadlineCompatibility';
 import GanttChart from '@/components/obras/GanttChart';
 import ProjectPhasesManager from '@/components/obras/ProjectPhasesManager';
 import WBSImportModal from '@/components/obras/WBSImportModal';
@@ -307,7 +308,12 @@ export default function Obras() {
                   </div>
                   {p.address && <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{p.address}</div>}
                   {p.client_name && <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Users className="h-3 w-3" />{p.client_name}</div>}
-                  {(p.start_date || p.end_date) && <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Calendar className="h-3 w-3" />{p.start_date || '?'} → {p.end_date || '?'}</div>}
+                  {(p.start_date || p.end_date) && (
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Calendar className="h-3 w-3" />{p.start_date || '?'} → {p.end_date || '?'}
+                      <DeadlineCompatibility projectEndDate={p.end_date} tasks={(allTasks || []).filter((t: any) => t.project_id === p.id)} />
+                    </div>
+                  )}
 
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
@@ -362,6 +368,11 @@ export default function Obras() {
                     <div><span className="text-muted-foreground">Término:</span> <span className="font-medium">{selectedProject.end_date || '—'}</span></div>
                     <div><span className="text-muted-foreground">Fase:</span> <span className="font-medium">{statusConfig[selectedProject.status as ProjectStatus]?.label || selectedProject.status}</span></div>
                   </div>
+                  <DeadlineCompatibility
+                    projectEndDate={selectedProject.end_date}
+                    tasks={(allTasks || []).filter((t: any) => t.project_id === selectedProject.id)}
+                    expanded
+                  />
                   <div className="space-y-1">
                     <div className="flex justify-between text-sm"><span>Progresso geral</span><span className="font-medium">{selectedProject.progress_percent}%</span></div>
                     <Progress value={selectedProject.progress_percent} className="h-3" />
@@ -378,11 +389,20 @@ export default function Obras() {
                     const projectTasks = (allTasks || []).filter((t: any) => t.project_id === selectedProject.id);
                     if (projectTasks.length === 0) return <p className="text-sm text-muted-foreground text-center py-4">Nenhuma tarefa vinculada a esta obra.</p>;
                     const getProfile = (id: string) => (allProfiles || []).find((p: any) => p.id === id);
+                    const maxDueDate = projectTasks.filter((t: any) => t.due_date && t.status !== 'DONE').reduce((max: string | null, t: any) => (!max || t.due_date > max) ? t.due_date : max, null);
+
                     const priorityColors: Record<string, string> = { critical: 'text-red-500', high: 'text-orange-500', medium: 'text-yellow-500', low: 'text-muted-foreground' };
                     const statusLabels: Record<string, string> = { BACKLOG: 'Backlog', TODO: 'A fazer', DOING: 'Fazendo', BLOCKED: 'Bloqueada', DONE: 'Concluída' };
                     return (
                       <div className="space-y-2">
-                        <p className="text-xs text-muted-foreground">{projectTasks.length} tarefa{projectTasks.length > 1 ? 's' : ''}</p>
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs text-muted-foreground">{projectTasks.length} tarefa{projectTasks.length > 1 ? 's' : ''}</p>
+                          {maxDueDate && selectedProject.end_date && (
+                            <p className="text-xs text-muted-foreground">
+                              Última entrega: <span className="font-medium text-foreground">{new Date(maxDueDate).toLocaleDateString('pt-BR')}</span>
+                            </p>
+                          )}
+                        </div>
                         {projectTasks.map((t: any) => {
                           const owner = getProfile(t.owner_id);
                           return (
