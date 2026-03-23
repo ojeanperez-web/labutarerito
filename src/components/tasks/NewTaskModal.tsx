@@ -69,6 +69,10 @@ export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus 
       toast({ title: 'Título obrigatório', variant: 'destructive' });
       return;
     }
+    if (!projectId) {
+      toast({ title: 'Projeto obrigatório', description: 'Toda tarefa precisa estar vinculada a um projeto.', variant: 'destructive' });
+      return;
+    }
     if (!dueDate) {
       toast({ title: 'Prazo obrigatório', description: 'Toda tarefa precisa de um prazo definido.', variant: 'destructive' });
       return;
