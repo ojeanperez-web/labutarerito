@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   Target, CheckSquare, MessageSquare, Gavel, Link2, History, Clock,
-  Send, Plus, Trash2, User, Calendar, AlertTriangle, Play, Square,
+  Send, Plus, Trash2, User, Calendar, AlertTriangle, Play, Square, Users,
 } from 'lucide-react';
 import { useActiveFocusSession, useStartTaskWork, useStopTaskWork, useStopAllActiveSessions } from '@/hooks/use-task-timesheet';
 import {
