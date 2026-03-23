@@ -63,7 +63,7 @@ export default function Obras() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'cards' | 'gantt'>('cards');
   const [wbsModalOpen, setWbsModalOpen] = useState(false);
-
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [form, setForm] = useState({ name: '', address: '', client_name: '', start_date: '', end_date: '', budget: '', description: '', status: 'PLANNING' });
 
   const allProjects = (projects as any[] || []).map(p => ({
