@@ -69,6 +69,10 @@ export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus 
       toast({ title: 'Título obrigatório', variant: 'destructive' });
       return;
     }
+    if (!dueDate) {
+      toast({ title: 'Prazo obrigatório', description: 'Toda tarefa precisa de um prazo definido.', variant: 'destructive' });
+      return;
+    }
 
     const newTask: Task = {
       id: `t-new-${Date.now()}`,
@@ -160,15 +164,15 @@ export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus 
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="flex items-center gap-1"><Calendar className="h-3 w-3" /> Prazo</Label>
-              <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="h-9 text-sm" />
+              <Label className="flex items-center gap-1"><Calendar className="h-3 w-3" /> Prazo *</Label>
+              <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className={`h-9 text-sm ${!dueDate ? 'border-destructive' : ''}`} required />
             </div>
           </div>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
-          <Button onClick={handleSubmit} disabled={!title.trim()}>Criar Tarefa</Button>
+          <Button onClick={handleSubmit} disabled={!title.trim() || !dueDate}>Criar Tarefa</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
