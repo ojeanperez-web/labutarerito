@@ -22,6 +22,7 @@ import DeadlineCompatibility from '@/components/obras/DeadlineCompatibility';
 import GanttChart from '@/components/obras/GanttChart';
 import ProjectPhasesManager from '@/components/obras/ProjectPhasesManager';
 import WBSImportModal from '@/components/obras/WBSImportModal';
+import ProjectTemplateModal from '@/components/obras/ProjectTemplateModal';
 import { useToast } from '@/hooks/use-toast';
 import type { ProjectStatus } from '@/types';
 
