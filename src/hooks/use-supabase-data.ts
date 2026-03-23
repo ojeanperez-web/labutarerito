@@ -741,3 +741,51 @@ export function useDeleteWbsTemplate() {
     },
   });
 }
+
+// ─── Task Squads (N:N) ───
+export function useTaskSquads(taskId?: string) {
+  return useQuery({
+    queryKey: ['task-squads', taskId],
+    enabled: !!taskId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('task_squads')
+        .select('*, squads(*)')
+        .eq('task_id', taskId!);
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useAddTaskSquad() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: { task_id: string; squad_id: string; role?: string }) => {
+      const { data, error } = await supabase
+        .from('task_squads')
+        .insert([params])
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (_, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['task-squads', vars.task_id] });
+    },
+  });
+}
+
+export function useRemoveTaskSquad() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, task_id }: { id: string; task_id: string }) => {
+      const { error } = await supabase.from('task_squads').delete().eq('id', id);
+      if (error) throw error;
+      return task_id;
+    },
+    onSuccess: (task_id) => {
+      queryClient.invalidateQueries({ queryKey: ['task-squads', task_id] });
+    },
+  });
+}

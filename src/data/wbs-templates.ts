@@ -475,4 +475,105 @@ export const wbsTemplates: WBSTemplate[] = [
       },
     ],
   },
+  {
+    id: 'incorporacao-imobiliaria',
+    label: 'Incorporação Imobiliária',
+    emoji: '🏗️',
+    description: 'Ciclo completo de incorporação: documentação, projetos legais, básicos, executivos e as-built',
+    themes: [
+      {
+        code: '1', name: 'Documentação Preliminar', children: [
+          { code: '1.1', name: 'Levantamento planialtimétrico' },
+          { code: '1.2', name: 'Estudo de viabilidade' },
+        ],
+      },
+      {
+        code: '2', name: 'Regularização', children: [
+          { code: '2.1', name: 'Cadastramento' },
+          { code: '2.2', name: 'Retificação' },
+          { code: '2.3', name: 'Remembramento' },
+          { code: '2.4', name: 'Desapropriação' },
+          { code: '2.5', name: 'Doação' },
+          { code: '2.6', name: 'Instituição de faixa ou servidão sanitária' },
+          { code: '2.7', name: 'Demolição' },
+          { code: '2.8', name: 'Modificação' },
+        ],
+      },
+      {
+        code: '3', name: 'Parcelamento do Solo', children: [
+          { code: '3.1', name: 'Desmembramento' },
+          { code: '3.2', name: 'Loteamento' },
+          { code: '3.3', name: 'Infraestrutura' },
+          { code: '3.4', name: 'Ambiental' },
+          { code: '3.5', name: 'IPHAN' },
+          { code: '3.6', name: 'COMAER' },
+          { code: '3.7', name: 'Outorga DAEE' },
+        ],
+      },
+      {
+        code: '4', name: 'Projetos', children: [
+          {
+            code: '4.1', name: 'Projetos Legais', children: [
+              { code: '4.1.1', name: 'Arquitetura' },
+              { code: '4.1.2', name: 'Infraestrutura' },
+              { code: '4.1.3', name: 'Bombeiros' },
+              { code: '4.1.4', name: 'Stand de vendas' },
+            ],
+          },
+          {
+            code: '4.2', name: 'Projetos Básicos', children: [
+              { code: '4.2.1', name: 'Arquitetura' },
+              { code: '4.2.2', name: 'Infraestrutura' },
+              { code: '4.2.3', name: 'Instalações' },
+              { code: '4.2.4', name: 'Bombeiros' },
+              { code: '4.2.5', name: 'Estrutural' },
+              { code: '4.2.6', name: 'Telhado' },
+              { code: '4.2.7', name: 'Fundação' },
+              { code: '4.2.8', name: 'Stand de vendas' },
+            ],
+          },
+          {
+            code: '4.3', name: 'Projetos Executivos', children: [
+              { code: '4.3.1', name: 'Arquitetura' },
+              { code: '4.3.2', name: 'Infraestrutura' },
+              { code: '4.3.3', name: 'Instalações' },
+              { code: '4.3.4', name: 'Bombeiros' },
+              { code: '4.3.5', name: 'Estrutural' },
+              { code: '4.3.6', name: 'Telhado' },
+              { code: '4.3.7', name: 'Fundação' },
+              { code: '4.3.8', name: 'Stand de vendas' },
+            ],
+          },
+          {
+            code: '4.4', name: 'Projetos As Built', children: [
+              { code: '4.4.1', name: 'Arquitetura' },
+              { code: '4.4.2', name: 'Infraestrutura' },
+              { code: '4.4.3', name: 'Instalações' },
+              { code: '4.4.4', name: 'Bombeiros' },
+              { code: '4.4.5', name: 'Estrutural' },
+              { code: '4.4.6', name: 'Telhado' },
+              { code: '4.4.7', name: 'Fundação' },
+              { code: '4.4.8', name: 'Stand de vendas' },
+            ],
+          },
+          { code: '4.5', name: 'Maquetes eletrônicas' },
+        ],
+      },
+      {
+        code: '5', name: 'Documentos de Projetos', children: [
+          { code: '5.1', name: 'Certidões externas' },
+          { code: '5.2', name: 'Declarações externas' },
+          { code: '5.3', name: 'Laudos' },
+          { code: '5.4', name: 'Licenças' },
+          { code: '5.5', name: 'Anuências' },
+          { code: '5.6', name: 'PBE — ENCE Bomba d\'água' },
+          { code: '5.7', name: 'Incorporação' },
+          { code: '5.8', name: 'Carta proposta CEF' },
+          { code: '5.9', name: 'Peças técnicas CEF' },
+          { code: '5.10', name: 'Manuais' },
+          { code: '5.11', name: 'EIV / RIT' },
+        ],
+      },
+    ],
+  },
 ];
