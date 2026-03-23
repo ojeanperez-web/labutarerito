@@ -62,6 +62,7 @@ export function TaskDetailDrawer({ task, open, onOpenChange }: Props) {
   const { data: profiles = [] } = useProfiles();
   const { data: projects = [] } = useProjects();
   const { data: allTasks = [] } = useTasks();
+  const { data: allSquads = [] } = useSquads();
 
   const taskId = task?.id;
   const { data: checklist = [] } = useChecklistItems(taskId);
@@ -69,6 +70,7 @@ export function TaskDetailDrawer({ task, open, onOpenChange }: Props) {
   const { data: statusEvents = [] } = useTaskStatusEvents(taskId);
   const { data: focusSessions = [] } = useFocusSessions(taskId);
   const { data: activeSession } = useActiveFocusSession(taskId);
+  const { data: taskSquads = [] } = useTaskSquads(taskId);
 
   const startWork = useStartTaskWork();
   const stopWork = useStopTaskWork();
