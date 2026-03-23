@@ -176,6 +176,7 @@ export default function Obras() {
         </Dialog>
         </div>
         <WBSImportModal open={wbsModalOpen} onOpenChange={setWbsModalOpen} />
+        <ProjectTemplateModal open={templateModalOpen} onOpenChange={setTemplateModalOpen} />
       </div>
 
       {/* Pipeline Dashboard */}
