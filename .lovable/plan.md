@@ -1,73 +1,85 @@
 
 
-## Dashboard de Gargalos — Identificação de Bloqueios Multi-time
+## Integração com API Prevision — Sincronização de Obras e Cronograma
+
+### Contexto
+
+A API Prevision (`api.prevision.com.br`) oferece endpoints REST para Construction e Incorporation, com autenticação via Bearer JWT. A documentação OpenAPI completa foi analisada.
+
+### Pré-requisito: Token de API
+
+Antes de implementar, será solicitado o **Token de API da Prevision** via ferramenta de secrets. Ele é obtido na plataforma Prevision, no menu do usuário, opção "API key".
 
 ### O que sera construido
 
-Uma nova aba "Gargalos" no Dashboards existente que identifica e visualiza tarefas problemáticas (bloqueadas, atrasadas, em risco) cruzando dados entre projetos, times e responsáveis. O objetivo é dar visibilidade imediata aos pontos de travamento.
+**1. Migração: tabela `prevision_sync`**
 
-### Onde aparece
+Vincula projetos locais a projetos da Prevision:
+- `id`, `project_id` (FK projects), `prevision_project_id` (text)
+- `prevision_type` (construction | incorporation)
+- `last_synced_at`, `sync_config` (JSONB)
+- RLS: Directors/Managers podem gerenciar
 
-Nova aba no `Dashboards.tsx` existente, ao lado de "Produtividade por Squad" e "Produtividade por Colaborador".
+**2. Edge Function `sync-prevision`**
 
-### Seções do dashboard
+Proxy seguro com 3 ações:
+- `list-projects`: chama `/construction/api/v1/projects` + `/incorporation/api/v1/projects`
+- `get-schedule`: chama `/construction/api/v1/projects/{id}/schedule` → retorna `ScheduleActivity[]`
+- `get-incorporation`: chama `/incorporation/api/v1/projects/{id}` → retorna `IncorporationTask[]`
 
-**1. Cards de resumo (topo)**
-- Total de tarefas bloqueadas
-- Total de tarefas atrasadas (due_date < hoje, status != DONE)
-- Total de tarefas em risco (due_date nos próximos 7 dias, status != DONE)
-- Tempo médio bloqueado (diferença entre evento BLOCKED e agora, via `task_status_events`)
+Autenticação: Bearer token armazenado como secret `PREVISION_API_TOKEN`.
 
-**2. Lista de gargalos críticos**
-Tabela ordenada por severidade mostrando:
-- Tarefa (clicável, abre TaskDetailDrawer)
-- Projeto vinculado
-- Time(s) envolvido(s) (via `task_squads` + `squads`)
-- Responsável
-- Tipo de problema: 🔴 Bloqueada | 🟡 Atrasada | 🟠 Em risco
-- Dias bloqueado/atrasado
-- Prioridade
-
-**3. Gargalos por time (gráfico de barras)**
-Barras empilhadas por squad: bloqueadas vs atrasadas vs em risco. Identifica qual time concentra mais problemas.
-
-**4. Gargalos por projeto (resumo)**
-Cards compactos por projeto mostrando contagem de problemas, destacando projetos com mais gargalos.
-
-### Logica de classificacao
+**3. Mapeamento de dados**
 
 ```text
-BLOQUEADA: status = 'BLOCKED'
-ATRASADA:  due_date < hoje AND status NOT IN ('DONE')
-EM RISCO:  due_date <= hoje + 7 dias AND status NOT IN ('DONE', 'BLOCKED')
+Prevision                                    →  IzzyPlan
+─────────────────────────────────────────────────────────
+ScheduleActivity.service                     →  tasks.title
+ScheduleActivity.start_date / end_date       →  tasks.start_at / due_date
+ScheduleActivity.physical_progress_%_realized→  progresso (descrição)
+ScheduleActivity.responsible                 →  tasks.description
+ScheduleActivity.critical_path               →  tasks.priority = critical
+ScheduleActivity.delay_reasons               →  task_comments (automático)
+IncorporationTask.name                       →  tasks.title
+IncorporationTask.wbs_code                   →  hierarquia fase/tarefa
+IncorporationTask.start_date / end_date      →  tasks.start_at / due_date
+IncorporationTask.is_critical                →  tasks.priority = critical
+IncorporationTask.realized_progress          →  progresso
 ```
 
-### Implementacao
+**4. UI: Modal de Sincronização + Hook**
 
-**1. Adicionar aba "Gargalos" no Dashboards.tsx**
-- Nova TabsTrigger + TabsContent
-- Usa dados já carregados: `tasks`, `squads`, `projects`, `profiles`
-- Carrega `task_squads` para identificar multi-time
+- `src/components/obras/PrevisionSyncModal.tsx`: modal com 2 etapas
+  - Lista projetos Prevision (construction + incorporation)
+  - Permite vincular a um projeto local e importar atividades como tarefas
+- `src/hooks/use-prevision-sync.ts`: hooks para invocar a edge function e gerenciar vinculos
+- Botão "Sincronizar Prevision" no header de `Obras.tsx`
 
-**2. Criar hook `useTaskSquads`**
-- Query simples em `task_squads` para mapear tarefas a múltiplos squads
+**5. Re-sincronização**
 
-**3. Calcular métricas client-side**
-- Filtrar tarefas bloqueadas, atrasadas e em risco
-- Cruzar com squads via `task_squads`
-- Agrupar por squad e por projeto
+Ao re-sincronizar, atualiza datas e progresso das tarefas já vinculadas (match por título + prevision_project_id), sem duplicar.
 
 ### Arquivos afetados
 
 | Arquivo | Acao |
 |---------|------|
-| `src/pages/Dashboards.tsx` | Editar — nova aba Gargalos com cards, tabela e gráfico |
-| `src/hooks/use-supabase-data.ts` | Editar — adicionar `useTaskSquads` |
+| Migration SQL | Criar — tabela `prevision_sync` |
+| `supabase/functions/sync-prevision/index.ts` | Criar — edge function proxy |
+| `src/components/obras/PrevisionSyncModal.tsx` | Criar — modal de sincronização |
+| `src/hooks/use-prevision-sync.ts` | Criar — hooks de integração |
+| `src/pages/Obras.tsx` | Editar — botão de sincronização |
 
-### Detalhes tecnicos
+### Rate limits respeitados
 
-- Nenhuma migração necessária — usa tabelas existentes (`tasks`, `task_squads`, `squads`, `task_status_events`)
-- Gráfico de barras empilhadas usando Recharts (já instalado)
-- Respeita filtros de squad/projeto já existentes no dashboard
-- Respeita hierarquia de visibilidade (`useHierarchyScope`)
+- Listagem de projetos: 6 req/min
+- Schedule (construction): 12 req/hora
+- Incorporation details: 30 req/min
+
+### Fluxo de implementação
+
+1. Solicitar o secret `PREVISION_API_TOKEN` ao usuário
+2. Criar migração da tabela `prevision_sync`
+3. Criar edge function `sync-prevision`
+4. Criar componentes e hooks de UI
+5. Integrar no Obras.tsx
 
