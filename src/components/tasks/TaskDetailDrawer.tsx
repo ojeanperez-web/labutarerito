@@ -79,6 +79,8 @@ export function TaskDetailDrawer({ task, open, onOpenChange }: Props) {
   const upsertCheckItem = useUpsertChecklistItem();
   const deleteCheckItem = useDeleteChecklistItem();
   const createComment = useCreateComment();
+  const addSquad = useAddTaskSquad();
+  const removeSquad = useRemoveTaskSquad();
 
   const [activeSection, setActiveSection] = useState<SectionId>('purpose');
   const [newComment, setNewComment] = useState('');
