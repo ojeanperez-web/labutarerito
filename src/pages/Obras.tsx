@@ -182,6 +182,11 @@ export default function Obras() {
         </div>
         <WBSImportModal open={wbsModalOpen} onOpenChange={setWbsModalOpen} />
         <ProjectTemplateModal open={templateModalOpen} onOpenChange={setTemplateModalOpen} />
+        <PrevisionSyncModal
+          open={previsionModalOpen}
+          onOpenChange={setPrevisionModalOpen}
+          projects={allProjects.map(p => ({ id: p.id, name: p.name }))}
+        />
       </div>
 
       {/* Pipeline Dashboard */}
