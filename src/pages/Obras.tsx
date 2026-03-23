@@ -368,6 +368,11 @@ export default function Obras() {
                     <div><span className="text-muted-foreground">Término:</span> <span className="font-medium">{selectedProject.end_date || '—'}</span></div>
                     <div><span className="text-muted-foreground">Fase:</span> <span className="font-medium">{statusConfig[selectedProject.status as ProjectStatus]?.label || selectedProject.status}</span></div>
                   </div>
+                  <DeadlineCompatibility
+                    projectEndDate={selectedProject.end_date}
+                    tasks={(allTasks || []).filter((t: any) => t.project_id === selectedProject.id)}
+                    expanded
+                  />
                   <div className="space-y-1">
                     <div className="flex justify-between text-sm"><span>Progresso geral</span><span className="font-medium">{selectedProject.progress_percent}%</span></div>
                     <Progress value={selectedProject.progress_percent} className="h-3" />
