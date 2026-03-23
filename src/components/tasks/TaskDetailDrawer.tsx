@@ -19,6 +19,7 @@ import {
   useChecklistItems, useUpsertChecklistItem, useDeleteChecklistItem,
   useTaskComments, useCreateComment,
   useTaskStatusEvents, useFocusSessions, useProfiles, useProjects, useTasks,
+  useSquads, useTaskSquads, useAddTaskSquad, useRemoveTaskSquad,
 } from '@/hooks/use-supabase-data';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Task, TaskStatus } from '@/types';
