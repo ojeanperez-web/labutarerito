@@ -41,6 +41,7 @@ const priorityLabels: Record<string, string> = {
 const sections = [
   { id: 'purpose', icon: Target, label: 'Propósito' },
   { id: 'checklist', icon: CheckSquare, label: 'Checklist' },
+  { id: 'squads', icon: Users, label: 'Times' },
   { id: 'comments', icon: MessageSquare, label: 'Comentários' },
   { id: 'decisions', icon: Gavel, label: 'Decisões' },
   { id: 'dependencies', icon: Link2, label: 'Dependências' },
