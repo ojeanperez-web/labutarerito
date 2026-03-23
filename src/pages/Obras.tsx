@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useProjects, useCreateProject, useUpdateProject, useAllProjectPhases, useTasks, useProfiles, useSquadMembers } from '@/hooks/use-supabase-data';
 import ProjectBudgetManager from '@/components/obras/ProjectBudgetManager';
+import DeadlineCompatibility from '@/components/obras/DeadlineCompatibility';
 import GanttChart from '@/components/obras/GanttChart';
 import ProjectPhasesManager from '@/components/obras/ProjectPhasesManager';
 import WBSImportModal from '@/components/obras/WBSImportModal';
