@@ -135,7 +135,7 @@ export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus 
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Projeto</Label>
+              <Label>Projeto *</Label>
               <Select value={projectId} onValueChange={setProjectId}>
                 <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
                 <SelectContent>
