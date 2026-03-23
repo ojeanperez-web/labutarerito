@@ -482,6 +482,44 @@ export type Database = {
           },
         ]
       }
+      prevision_sync: {
+        Row: {
+          created_at: string
+          id: string
+          last_synced_at: string | null
+          prevision_project_id: string
+          prevision_type: string
+          project_id: string
+          sync_config: Json
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          last_synced_at?: string | null
+          prevision_project_id: string
+          prevision_type?: string
+          project_id: string
+          sync_config?: Json
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          last_synced_at?: string | null
+          prevision_project_id?: string
+          prevision_type?: string
+          project_id?: string
+          sync_config?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prevision_sync_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
