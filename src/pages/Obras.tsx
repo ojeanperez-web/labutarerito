@@ -395,7 +395,14 @@ export default function Obras() {
                     const statusLabels: Record<string, string> = { BACKLOG: 'Backlog', TODO: 'A fazer', DOING: 'Fazendo', BLOCKED: 'Bloqueada', DONE: 'Concluída' };
                     return (
                       <div className="space-y-2">
-                        <p className="text-xs text-muted-foreground">{projectTasks.length} tarefa{projectTasks.length > 1 ? 's' : ''}</p>
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs text-muted-foreground">{projectTasks.length} tarefa{projectTasks.length > 1 ? 's' : ''}</p>
+                          {maxDueDate && selectedProject.end_date && (
+                            <p className="text-xs text-muted-foreground">
+                              Última entrega: <span className="font-medium text-foreground">{new Date(maxDueDate).toLocaleDateString('pt-BR')}</span>
+                            </p>
+                          )}
+                        </div>
                         {projectTasks.map((t: any) => {
                           const owner = getProfile(t.owner_id);
                           return (
