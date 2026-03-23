@@ -4,6 +4,7 @@ import {
   Send, Plus, Trash2, User, Calendar, AlertTriangle, Play, Square, Users,
 } from 'lucide-react';
 import { useActiveFocusSession, useStartTaskWork, useStopTaskWork, useStopAllActiveSessions } from '@/hooks/use-task-timesheet';
+import { ChecklistSection } from './ChecklistSection';
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle,
 } from '@/components/ui/sheet';
