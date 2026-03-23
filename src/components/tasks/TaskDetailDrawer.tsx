@@ -261,7 +261,47 @@ export function TaskDetailDrawer({ task, open, onOpenChange }: Props) {
             </div>
           )}
 
-          {activeSection === 'comments' && (
+          {activeSection === 'squads' && (
+            <div className="space-y-3">
+              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Times vinculados</h4>
+              {(taskSquads as any[]).length === 0 && (
+                <p className="text-sm text-muted-foreground text-center py-4">Nenhum time vinculado.</p>
+              )}
+              <div className="space-y-1.5">
+                {(taskSquads as any[]).map((ts: any) => (
+                  <div key={ts.id} className="flex items-center justify-between p-2 rounded-md border group">
+                    <div className="flex items-center gap-2">
+                      <Users className="h-3.5 w-3.5 text-primary" />
+                      <span className="text-sm font-medium">{ts.squads?.name || 'Time'}</span>
+                    </div>
+                    <button
+                      onClick={() => removeSquad.mutate({ id: ts.id, task_id: task.id })}
+                      className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <Separator />
+              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Adicionar time</h4>
+              <div className="flex flex-wrap gap-1.5">
+                {(allSquads as any[])
+                  .filter((s: any) => !(taskSquads as any[]).some((ts: any) => ts.squad_id === s.id))
+                  .map((s: any) => (
+                    <Button
+                      key={s.id}
+                      size="sm"
+                      variant="outline"
+                      className="text-xs h-7 gap-1"
+                      onClick={() => addSquad.mutate({ task_id: task.id, squad_id: s.id })}
+                    >
+                      <Plus className="h-3 w-3" />
+                      {s.name}
+                    </Button>
+                  ))}
+              </div>
+            </div>
             <div className="space-y-3">
               {comments.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">Nenhum comentário ainda.</p>}
               {comments.map(c => {
