@@ -164,8 +164,8 @@ export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus 
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="flex items-center gap-1"><Calendar className="h-3 w-3" /> Prazo</Label>
-              <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="h-9 text-sm" />
+              <Label className="flex items-center gap-1"><Calendar className="h-3 w-3" /> Prazo *</Label>
+              <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className={`h-9 text-sm ${!dueDate ? 'border-destructive' : ''}`} required />
             </div>
           </div>
         </div>
