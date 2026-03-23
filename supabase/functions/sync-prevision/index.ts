@@ -61,25 +61,59 @@ Deno.serve(async (req) => {
         fetch(`${PREVISION_BASE}/incorporation/api/v1/projects`, { headers: previsionHeaders }),
       ]);
 
-      const constructionProjects =
-        constructionRes.status === "fulfilled" && constructionRes.value.ok
-          ? await constructionRes.value.json()
-          : [];
-      const incorporationProjects =
-        incorporationRes.status === "fulfilled" && incorporationRes.value.ok
-          ? await incorporationRes.value.json()
-          : [];
+      // Debug: log raw responses
+      let constructionRaw = null;
+      let incorporationRaw = null;
+      let constructionStatus = 0;
+      let incorporationStatus = 0;
+
+      if (constructionRes.status === "fulfilled") {
+        constructionStatus = constructionRes.value.status;
+        constructionRaw = await constructionRes.value.text();
+        console.log("Construction API status:", constructionStatus, "body:", constructionRaw.substring(0, 500));
+      } else {
+        console.log("Construction API failed:", constructionRes.reason);
+      }
+
+      if (incorporationRes.status === "fulfilled") {
+        incorporationStatus = incorporationRes.value.status;
+        incorporationRaw = await incorporationRes.value.text();
+        console.log("Incorporation API status:", incorporationStatus, "body:", incorporationRaw.substring(0, 500));
+      } else {
+        console.log("Incorporation API failed:", incorporationRes.reason);
+      }
+
+      let constructionProjects: any[] = [];
+      let incorporationProjects: any[] = [];
+
+      if (constructionRaw && constructionStatus === 200) {
+        try {
+          const parsed = JSON.parse(constructionRaw);
+          constructionProjects = Array.isArray(parsed) ? parsed : parsed?.data || parsed?.results || parsed?.projects || [];
+        } catch (e) { console.log("Failed to parse construction:", e); }
+      }
+
+      if (incorporationRaw && incorporationStatus === 200) {
+        try {
+          const parsed = JSON.parse(incorporationRaw);
+          incorporationProjects = Array.isArray(parsed) ? parsed : parsed?.data || parsed?.results || parsed?.projects || [];
+        } catch (e) { console.log("Failed to parse incorporation:", e); }
+      }
 
       const projects = [
-        ...(Array.isArray(constructionProjects) ? constructionProjects : constructionProjects?.data || []).map(
-          (p: any) => ({ ...p, _type: "construction" })
-        ),
-        ...(Array.isArray(incorporationProjects) ? incorporationProjects : incorporationProjects?.data || []).map(
-          (p: any) => ({ ...p, _type: "incorporation" })
-        ),
+        ...constructionProjects.map((p: any) => ({ ...p, _type: "construction" })),
+        ...incorporationProjects.map((p: any) => ({ ...p, _type: "incorporation" })),
       ];
 
-      return new Response(JSON.stringify({ projects }), {
+      return new Response(JSON.stringify({ 
+        projects,
+        _debug: {
+          constructionStatus,
+          incorporationStatus,
+          constructionCount: constructionProjects.length,
+          incorporationCount: incorporationProjects.length,
+        }
+      }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
