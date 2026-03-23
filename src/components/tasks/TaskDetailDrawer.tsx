@@ -4,6 +4,7 @@ import {
   Send, Plus, Trash2, User, Calendar, AlertTriangle, Play, Square, Users,
 } from 'lucide-react';
 import { useActiveFocusSession, useStartTaskWork, useStopTaskWork, useStopAllActiveSessions } from '@/hooks/use-task-timesheet';
+import { ChecklistSection } from './ChecklistSection';
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle,
 } from '@/components/ui/sheet';
@@ -12,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Progress } from '@/components/ui/progress';
@@ -229,36 +231,21 @@ export function TaskDetailDrawer({ task, open, onOpenChange }: Props) {
           )}
 
           {activeSection === 'checklist' && (
-            <div className="space-y-3">
-              {checklistTotal > 0 && (
-                <div className="space-y-1">
-                  <div className="flex justify-between text-[11px] text-muted-foreground">
-                    <span>{checklistDone}/{checklistTotal} concluídos</span>
-                    <span>{Math.round(checklistPct)}%</span>
-                  </div>
-                  <Progress value={checklistPct} className="h-1.5" />
-                </div>
-              )}
-              <div className="space-y-1">
-                {checklist.map(item => (
-                  <div key={item.id} className="flex items-center gap-2 p-2 rounded-md hover:bg-muted/50 group">
-                    <Checkbox checked={item.is_done ?? false} onCheckedChange={() => toggleCheck(item)} />
-                    <input type="text" value={item.text}
-                      onChange={e => updateCheckItemText(item, e.target.value)}
-                      className={`text-sm flex-1 bg-transparent outline-none border-b border-transparent focus:border-primary/30 transition-colors ${item.is_done ? 'line-through text-muted-foreground' : ''}`}
-                    />
-                    <button onClick={() => removeCheckItem(item)} className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive">
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <div className="flex gap-2">
-                <Input placeholder="Novo item..." value={newCheckItem} onChange={e => setNewCheckItem(e.target.value)}
-                  onKeyDown={e => e.key === 'Enter' && addCheckItem()} className="h-8 text-sm" />
-                <Button size="sm" variant="ghost" onClick={addCheckItem} className="h-8 px-2"><Plus className="h-3.5 w-3.5" /></Button>
-              </div>
-            </div>
+            <ChecklistSection
+              task={task}
+              checklist={checklist}
+              profiles={profiles}
+              checklistDone={checklistDone}
+              checklistTotal={checklistTotal}
+              checklistPct={checklistPct}
+              toggleCheck={toggleCheck}
+              removeCheckItem={removeCheckItem}
+              updateCheckItemText={updateCheckItemText}
+              upsertCheckItem={upsertCheckItem}
+              newCheckItem={newCheckItem}
+              setNewCheckItem={setNewCheckItem}
+              addCheckItem={addCheckItem}
+            />
           )}
 
           {activeSection === 'squads' && (
