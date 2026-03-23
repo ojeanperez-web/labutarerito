@@ -308,7 +308,12 @@ export default function Obras() {
                   </div>
                   {p.address && <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin className="h-3 w-3" />{p.address}</div>}
                   {p.client_name && <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Users className="h-3 w-3" />{p.client_name}</div>}
-                  {(p.start_date || p.end_date) && <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Calendar className="h-3 w-3" />{p.start_date || '?'} → {p.end_date || '?'}</div>}
+                  {(p.start_date || p.end_date) && (
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Calendar className="h-3 w-3" />{p.start_date || '?'} → {p.end_date || '?'}
+                      <DeadlineCompatibility projectEndDate={p.end_date} tasks={(allTasks || []).filter((t: any) => t.project_id === p.id)} />
+                    </div>
+                  )}
 
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
