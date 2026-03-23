@@ -81,8 +81,8 @@ export default function Dashboards() {
   const { data: projects = [] } = useProjects();
   const { data: profiles = [] } = useProfiles();
   const { data: helpRequests = [] } = useHelpRequests();
-  const { data: taskSquads = [] } = useTaskSquads();
-  const { data: statusEvents = [] } = useTaskStatusEvents();
+  const { data: taskSquads = [] } = useAllTaskSquads();
+  const { data: statusEvents = [] } = useAllTaskStatusEvents();
   const { profile: currentProfile } = useAuth();
   const { visibleUserIds, visibleSquadIds, isLoading: scopeLoading } = useHierarchyScope();
 
