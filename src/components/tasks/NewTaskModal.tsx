@@ -69,6 +69,10 @@ export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus 
       toast({ title: 'Título obrigatório', variant: 'destructive' });
       return;
     }
+    if (!projectId) {
+      toast({ title: 'Projeto obrigatório', description: 'Toda tarefa precisa estar vinculada a um projeto.', variant: 'destructive' });
+      return;
+    }
     if (!dueDate) {
       toast({ title: 'Prazo obrigatório', description: 'Toda tarefa precisa de um prazo definido.', variant: 'destructive' });
       return;
@@ -131,7 +135,7 @@ export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus 
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Projeto</Label>
+              <Label>Projeto *</Label>
               <Select value={projectId} onValueChange={setProjectId}>
                 <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -172,7 +176,7 @@ export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus 
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
-          <Button onClick={handleSubmit} disabled={!title.trim() || !dueDate}>Criar Tarefa</Button>
+          <Button onClick={handleSubmit} disabled={!title.trim() || !dueDate || !projectId}>Criar Tarefa</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
