@@ -134,6 +134,9 @@ export default function Obras() {
           <p className="text-sm text-muted-foreground">Pipeline completo dos empreendimentos</p>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" className="gap-2" onClick={() => setTemplateModalOpen(true)}>
+            <Layers className="h-4 w-4" /> Templates
+          </Button>
           <Button variant="outline" className="gap-2" onClick={() => setWbsModalOpen(true)}>
             <TreePine className="h-4 w-4" /> Importar EAP
           </Button>
