@@ -302,6 +302,9 @@ export function TaskDetailDrawer({ task, open, onOpenChange }: Props) {
                   ))}
               </div>
             </div>
+          )}
+
+          {activeSection === 'comments' && (
             <div className="space-y-3">
               {comments.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">Nenhum comentário ainda.</p>}
               {comments.map(c => {
