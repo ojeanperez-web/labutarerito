@@ -844,3 +844,52 @@ export function useRemoveTaskSquad() {
     },
   });
 }
+
+// ─── Project Templates ───
+export function useProjectTemplates() {
+  return useQuery({
+    queryKey: ['project-templates'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('project_templates')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useCreateProjectTemplate() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (template: Record<string, any>) => {
+      const { data, error } = await supabase
+        .from('project_templates')
+        .insert([template] as any)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['project-templates'] });
+    },
+  });
+}
+
+export function useDeleteProjectTemplate() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from('project_templates')
+        .delete()
+        .eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['project-templates'] });
+    },
+  });
+}
