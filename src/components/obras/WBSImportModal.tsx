@@ -109,6 +109,8 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
   const createTask = useCreateTask();
   const createWbsTemplate = useCreateWbsTemplate();
   const deleteWbsTemplate = useDeleteWbsTemplate();
+  const addTaskSquad = useAddTaskSquad();
+  const { data: allSquads } = useSquads();
 
   const [images, setImages] = useState<string[]>([]);
   const [analyzing, setAnalyzing] = useState(false);
