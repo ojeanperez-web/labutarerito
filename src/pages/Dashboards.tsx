@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { useTasks, useSquads, useProjects, useProfiles, useHelpRequests, useTaskSquads, useTaskStatusEvents } from '@/hooks/use-supabase-data';
+import { useTasks, useSquads, useProjects, useProfiles, useHelpRequests, useAllTaskSquads, useAllTaskStatusEvents } from '@/hooks/use-supabase-data';
 import { useAuth } from '@/contexts/AuthContext';
 import { useHierarchyScope } from '@/hooks/use-hierarchy-scope';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, LineChart, Line, Tooltip as RechartsTooltip, Legend } from 'recharts';
