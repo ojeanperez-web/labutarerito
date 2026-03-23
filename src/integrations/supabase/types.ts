@@ -767,27 +767,40 @@ export type Database = {
       }
       task_checklist_items: {
         Row: {
+          assigned_to: string | null
           created_at: string
+          due_date: string | null
           id: string
           is_done: boolean | null
           task_id: string
           text: string
         }
         Insert: {
+          assigned_to?: string | null
           created_at?: string
+          due_date?: string | null
           id?: string
           is_done?: boolean | null
           task_id: string
           text: string
         }
         Update: {
+          assigned_to?: string | null
           created_at?: string
+          due_date?: string | null
           id?: string
           is_done?: boolean | null
           task_id?: string
           text?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "task_checklist_items_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "task_checklist_items_task_id_fkey"
             columns: ["task_id"]
