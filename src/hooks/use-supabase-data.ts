@@ -893,3 +893,32 @@ export function useDeleteProjectTemplate() {
     },
   });
 }
+
+// ─── All Task Squads (for dashboard) ───
+export function useAllTaskSquads() {
+  return useQuery({
+    queryKey: ['all-task-squads'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('task_squads')
+        .select('*');
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+// ─── All Task Status Events (for dashboard) ───
+export function useAllTaskStatusEvents() {
+  return useQuery({
+    queryKey: ['all-task-status-events'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('task_status_events')
+        .select('*')
+        .order('changed_at', { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
