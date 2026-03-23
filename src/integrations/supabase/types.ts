@@ -576,6 +576,51 @@ export type Database = {
           },
         ]
       }
+      project_templates: {
+        Row: {
+          created_at: string
+          created_by: string
+          default_duration_days: number | null
+          default_status: string
+          description: string
+          emoji: string
+          id: string
+          label: string
+          org_id: string
+          phases: Json
+          squad_ids: string[] | null
+          wbs_template_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          default_duration_days?: number | null
+          default_status?: string
+          description?: string
+          emoji?: string
+          id?: string
+          label: string
+          org_id?: string
+          phases?: Json
+          squad_ids?: string[] | null
+          wbs_template_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          default_duration_days?: number | null
+          default_status?: string
+          description?: string
+          emoji?: string
+          id?: string
+          label?: string
+          org_id?: string
+          phases?: Json
+          squad_ids?: string[] | null
+          wbs_template_id?: string | null
+        }
+        Relationships: []
+      }
       projects: {
         Row: {
           address: string | null
