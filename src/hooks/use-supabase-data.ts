@@ -893,3 +893,46 @@ export function useDeleteProjectTemplate() {
     },
   });
 }
+
+// ─── Task Squads ───
+export function useTaskSquads() {
+  return useQuery({
+    queryKey: ['task-squads'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('task_squads')
+        .select('*');
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+// ─── Task Status Events ───
+export function useTaskStatusEvents() {
+  return useQuery({
+    queryKey: ['task-status-events'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('task_status_events')
+        .select('*')
+        .order('changed_at', { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from('project_templates')
+        .delete()
+        .eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['project-templates'] });
+    },
+  });
+}
