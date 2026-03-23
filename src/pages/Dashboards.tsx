@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { BarChart3, Users, TrendingUp, Clock, AlertTriangle, Target, HelpCircle, Info, ArrowLeft, ExternalLink } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { BarChart3, Users, TrendingUp, Clock, AlertTriangle, Target, HelpCircle, Info, ArrowLeft, ExternalLink, ShieldAlert, CalendarClock, AlertCircle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -8,15 +8,22 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { useTasks, useSquads, useProjects, useProfiles, useHelpRequests } from '@/hooks/use-supabase-data';
+import { useTasks, useSquads, useProjects, useProfiles, useHelpRequests, useTaskSquads, useTaskStatusEvents } from '@/hooks/use-supabase-data';
 import { useAuth } from '@/contexts/AuthContext';
 import { useHierarchyScope } from '@/hooks/use-hierarchy-scope';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, LineChart, Line } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, LineChart, Line, Tooltip as RechartsTooltip, Legend } from 'recharts';
 import { TaskDetailDrawer } from '@/components/tasks/TaskDetailDrawer';
 
-function MetricCard({ label, value, sub, icon: Icon, tooltip }: {
-  label: string; value: string | number; sub?: string; icon: any; tooltip?: string;
+function MetricCard({ label, value, sub, icon: Icon, tooltip, variant }: {
+  label: string; value: string | number; sub?: string; icon: any; tooltip?: string; variant?: 'danger' | 'warning' | 'info';
 }) {
+  const colorMap = {
+    danger: 'bg-destructive/10 text-destructive',
+    warning: 'bg-yellow-500/10 text-yellow-600',
+    info: 'bg-primary/10 text-primary',
+  };
+  const iconClass = variant ? colorMap[variant] : 'bg-primary/10 text-primary';
+
   return (
     <Card>
       <CardContent className="p-4">
@@ -34,8 +41,8 @@ function MetricCard({ label, value, sub, icon: Icon, tooltip }: {
             <p className="text-2xl font-display font-bold mt-1">{value}</p>
             {sub && <p className="text-[10px] text-muted-foreground mt-0.5">{sub}</p>}
           </div>
-          <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
-            <Icon className="h-4 w-4 text-primary" />
+          <div className={`h-8 w-8 rounded-lg flex items-center justify-center ${iconClass}`}>
+            <Icon className="h-4 w-4" />
           </div>
         </div>
       </CardContent>
@@ -57,12 +64,25 @@ const cycleTimeData = [
   { week: 'Sem 4', dias: 2.5 },
 ];
 
+type BottleneckType = 'blocked' | 'overdue' | 'at_risk';
+
+interface BottleneckTask {
+  task: any;
+  type: BottleneckType;
+  days: number;
+  projectName: string;
+  squadNames: string[];
+  ownerName: string;
+}
+
 export default function Dashboards() {
   const { data: tasks = [] } = useTasks();
   const { data: squads = [] } = useSquads();
   const { data: projects = [] } = useProjects();
   const { data: profiles = [] } = useProfiles();
   const { data: helpRequests = [] } = useHelpRequests();
+  const { data: taskSquads = [] } = useTaskSquads();
+  const { data: statusEvents = [] } = useTaskStatusEvents();
   const { profile: currentProfile } = useAuth();
   const { visibleUserIds, visibleSquadIds, isLoading: scopeLoading } = useHierarchyScope();
 
@@ -80,7 +100,6 @@ export default function Dashboards() {
   const scopedProfiles = profiles.filter((p: any) => visibleUserIds.includes(p.user_id));
 
   const filteredTasks = tasks.filter((t: any) => {
-    // Only show tasks from visible users
     const ownerProfile = profiles.find((p: any) => p.id === t.owner_id);
     if (ownerProfile && !visibleUserIds.includes(ownerProfile.user_id)) return false;
     if (filterSquad !== 'all' && t.squad_id !== filterSquad) return false;
@@ -92,7 +111,6 @@ export default function Dashboards() {
   const blockedTasks = filteredTasks.filter((t: any) => t.status === 'BLOCKED');
   const openHelp = helpRequests.filter((h: any) => h.status !== 'RESOLVED');
 
-  // All collaborator profiles filtered by scope
   const squadMembers = scopedProfiles.filter((p: any) => {
     if (filterSquad !== 'all') return p.squad_id === filterSquad;
     return true;
@@ -100,6 +118,107 @@ export default function Dashboards() {
 
   const drillUserData = drillUser ? profiles.find((p: any) => p.id === drillUser) : null;
   const drillUserTasks = drillUser ? filteredTasks.filter((t: any) => t.owner_id === drillUser) : [];
+
+  // ─── Bottleneck calculations ───
+  const bottleneckData = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const riskThreshold = new Date(today);
+    riskThreshold.setDate(riskThreshold.getDate() + 7);
+
+    const bottlenecks: BottleneckTask[] = [];
+
+    filteredTasks.forEach((task: any) => {
+      if (task.status === 'DONE') return;
+
+      const project = projects.find((p: any) => p.id === task.project_id);
+      const owner = profiles.find((p: any) => p.id === task.owner_id);
+      const tSquads = taskSquads
+        .filter((ts: any) => ts.task_id === task.id)
+        .map((ts: any) => squads.find((s: any) => s.id === ts.squad_id)?.name || '—');
+      // Also include task's direct squad
+      if (task.squad_id) {
+        const directSquad = squads.find((s: any) => s.id === task.squad_id)?.name;
+        if (directSquad && !tSquads.includes(directSquad)) tSquads.unshift(directSquad);
+      }
+
+      if (task.status === 'BLOCKED') {
+        // Find how long it's been blocked
+        const blockedEvent = statusEvents.find(
+          (e: any) => e.task_id === task.id && e.to_status === 'BLOCKED'
+        );
+        const blockedSince = blockedEvent ? new Date(blockedEvent.changed_at) : new Date(task.updated_at);
+        const days = Math.max(0, Math.floor((today.getTime() - blockedSince.getTime()) / (1000 * 60 * 60 * 24)));
+        bottlenecks.push({
+          task, type: 'blocked', days,
+          projectName: project?.name || '—',
+          squadNames: tSquads.length ? tSquads : ['—'],
+          ownerName: owner?.name || '—',
+        });
+      } else if (task.due_date) {
+        const dueDate = new Date(task.due_date + 'T00:00:00');
+        if (dueDate < today) {
+          const days = Math.floor((today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
+          bottlenecks.push({
+            task, type: 'overdue', days,
+            projectName: project?.name || '—',
+            squadNames: tSquads.length ? tSquads : ['—'],
+            ownerName: owner?.name || '—',
+          });
+        } else if (dueDate <= riskThreshold && task.status !== 'BLOCKED') {
+          const days = Math.floor((dueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+          bottlenecks.push({
+            task, type: 'at_risk', days,
+            projectName: project?.name || '—',
+            squadNames: tSquads.length ? tSquads : ['—'],
+            ownerName: owner?.name || '—',
+          });
+        }
+      }
+    });
+
+    // Sort: blocked first, then overdue, then at_risk; within type sort by days desc
+    const typeOrder: Record<BottleneckType, number> = { blocked: 0, overdue: 1, at_risk: 2 };
+    bottlenecks.sort((a, b) => typeOrder[a.type] - typeOrder[b.type] || b.days - a.days);
+
+    // Stats
+    const blocked = bottlenecks.filter(b => b.type === 'blocked');
+    const overdue = bottlenecks.filter(b => b.type === 'overdue');
+    const atRisk = bottlenecks.filter(b => b.type === 'at_risk');
+    const avgBlockedDays = blocked.length
+      ? Math.round(blocked.reduce((s, b) => s + b.days, 0) / blocked.length)
+      : 0;
+
+    // By squad chart data
+    const squadMap = new Map<string, { name: string; blocked: number; overdue: number; at_risk: number }>();
+    bottlenecks.forEach(b => {
+      b.squadNames.forEach(sn => {
+        if (!squadMap.has(sn)) squadMap.set(sn, { name: sn, blocked: 0, overdue: 0, at_risk: 0 });
+        squadMap.get(sn)![b.type]++;
+      });
+    });
+    const bySquad = Array.from(squadMap.values()).sort((a, b) =>
+      (b.blocked + b.overdue + b.at_risk) - (a.blocked + a.overdue + a.at_risk)
+    );
+
+    // By project
+    const projMap = new Map<string, { name: string; blocked: number; overdue: number; at_risk: number }>();
+    bottlenecks.forEach(b => {
+      if (!projMap.has(b.projectName)) projMap.set(b.projectName, { name: b.projectName, blocked: 0, overdue: 0, at_risk: 0 });
+      projMap.get(b.projectName)![b.type]++;
+    });
+    const byProject = Array.from(projMap.values()).sort((a, b) =>
+      (b.blocked + b.overdue + b.at_risk) - (a.blocked + a.overdue + a.at_risk)
+    );
+
+    return { bottlenecks, blocked, overdue, atRisk, avgBlockedDays, bySquad, byProject };
+  }, [filteredTasks, projects, profiles, taskSquads, squads, statusEvents]);
+
+  const typeLabel: Record<BottleneckType, { label: string; color: string; badge: string }> = {
+    blocked: { label: 'Bloqueada', color: 'text-destructive', badge: 'bg-destructive/10 text-destructive border-destructive/20' },
+    overdue: { label: 'Atrasada', color: 'text-yellow-600', badge: 'bg-yellow-500/10 text-yellow-700 border-yellow-500/20' },
+    at_risk: { label: 'Em risco', color: 'text-orange-500', badge: 'bg-orange-500/10 text-orange-600 border-orange-500/20' },
+  };
 
   return (
     <div className="space-y-6">
@@ -130,6 +249,14 @@ export default function Dashboards() {
         <TabsList>
           <TabsTrigger value="squad">Produtividade por Squad</TabsTrigger>
           <TabsTrigger value="individual">Produtividade por Colaborador</TabsTrigger>
+          <TabsTrigger value="bottlenecks" className="gap-1">
+            <ShieldAlert className="h-3.5 w-3.5" /> Gargalos
+            {bottleneckData.bottlenecks.length > 0 && (
+              <span className="ml-1 h-4 min-w-4 rounded-full bg-destructive text-destructive-foreground text-[10px] flex items-center justify-center px-1">
+                {bottleneckData.bottlenecks.length}
+              </span>
+            )}
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="squad" className="mt-4 space-y-4">
@@ -361,6 +488,162 @@ export default function Dashboards() {
               </>
             );
           })()}
+        </TabsContent>
+
+        {/* ─── Bottlenecks Tab ─── */}
+        <TabsContent value="bottlenecks" className="mt-4 space-y-4">
+          {/* Summary cards */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <MetricCard
+              label="Bloqueadas"
+              value={bottleneckData.blocked.length}
+              icon={ShieldAlert}
+              variant="danger"
+              tooltip="Tarefas com status BLOCKED"
+            />
+            <MetricCard
+              label="Atrasadas"
+              value={bottleneckData.overdue.length}
+              icon={CalendarClock}
+              variant="warning"
+              tooltip="Tarefas com prazo vencido e não concluídas"
+            />
+            <MetricCard
+              label="Em risco"
+              value={bottleneckData.atRisk.length}
+              icon={AlertCircle}
+              variant="info"
+              tooltip="Tarefas com prazo nos próximos 7 dias"
+            />
+            <MetricCard
+              label="Tempo médio bloqueado"
+              value={bottleneckData.avgBlockedDays ? `${bottleneckData.avgBlockedDays}d` : '—'}
+              icon={Clock}
+              tooltip="Média de dias que as tarefas ficam bloqueadas"
+            />
+          </div>
+
+          {/* Critical bottlenecks table */}
+          {bottleneckData.bottlenecks.length > 0 ? (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-display">Gargalos Críticos</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="rounded-lg border overflow-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b bg-muted/50">
+                        <th className="text-left p-3 font-medium text-muted-foreground">Tarefa</th>
+                        <th className="text-left p-3 font-medium text-muted-foreground">Projeto</th>
+                        <th className="text-left p-3 font-medium text-muted-foreground">Time(s)</th>
+                        <th className="text-left p-3 font-medium text-muted-foreground">Responsável</th>
+                        <th className="text-left p-3 font-medium text-muted-foreground">Status</th>
+                        <th className="text-left p-3 font-medium text-muted-foreground">Dias</th>
+                        <th className="text-left p-3 font-medium text-muted-foreground">Prioridade</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {bottleneckData.bottlenecks.map((b) => {
+                        const tl = typeLabel[b.type];
+                        return (
+                          <tr key={b.task.id} className="border-b hover:bg-muted/30 cursor-pointer" onClick={() => setSelectedTask(b.task)}>
+                            <td className="p-3 font-medium text-primary hover:underline max-w-[200px] truncate">{b.task.title}</td>
+                            <td className="p-3 text-muted-foreground text-xs">{b.projectName}</td>
+                            <td className="p-3">
+                              <div className="flex flex-wrap gap-1">
+                                {b.squadNames.map((sn, i) => (
+                                  <Badge key={i} variant="outline" className="text-[10px]">{sn}</Badge>
+                                ))}
+                              </div>
+                            </td>
+                            <td className="p-3 text-muted-foreground text-xs">{b.ownerName}</td>
+                            <td className="p-3">
+                              <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${tl.badge}`}>
+                                {tl.label}
+                              </span>
+                            </td>
+                            <td className={`p-3 font-medium text-xs ${tl.color}`}>
+                              {b.type === 'at_risk' ? `${b.days}d restantes` : `${b.days}d`}
+                            </td>
+                            <td className="p-3">
+                              <Badge variant="secondary" className="text-[10px]">{b.task.priority}</Badge>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardContent className="py-12 text-center">
+                <ShieldAlert className="h-10 w-10 mx-auto text-muted-foreground/30 mb-3" />
+                <p className="text-sm text-muted-foreground">Nenhum gargalo identificado. Tudo fluindo bem! 🎉</p>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Charts row */}
+          <div className="grid md:grid-cols-2 gap-4">
+            {/* By squad chart */}
+            {bottleneckData.bySquad.length > 0 && (
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-display">Gargalos por Time</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ResponsiveContainer width="100%" height={250}>
+                    <BarChart data={bottleneckData.bySquad} layout="vertical">
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                      <XAxis type="number" tick={{ fontSize: 11 }} />
+                      <YAxis dataKey="name" type="category" tick={{ fontSize: 11 }} width={100} />
+                      <RechartsTooltip />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                      <Bar dataKey="blocked" name="Bloqueadas" stackId="a" fill="hsl(var(--destructive))" radius={[0, 0, 0, 0]} />
+                      <Bar dataKey="overdue" name="Atrasadas" stackId="a" fill="hsl(45 93% 47%)" />
+                      <Bar dataKey="at_risk" name="Em risco" stackId="a" fill="hsl(25 95% 53%)" radius={[0, 4, 4, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* By project */}
+            {bottleneckData.byProject.length > 0 && (
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-display">Gargalos por Projeto</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {bottleneckData.byProject.map((p) => (
+                    <div key={p.name} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
+                      <p className="text-sm font-medium truncate max-w-[180px]">{p.name}</p>
+                      <div className="flex gap-2">
+                        {p.blocked > 0 && (
+                          <span className="inline-flex items-center rounded-full bg-destructive/10 text-destructive border border-destructive/20 px-2 py-0.5 text-[10px] font-semibold">
+                            {p.blocked} bloq.
+                          </span>
+                        )}
+                        {p.overdue > 0 && (
+                          <span className="inline-flex items-center rounded-full bg-yellow-500/10 text-yellow-700 border border-yellow-500/20 px-2 py-0.5 text-[10px] font-semibold">
+                            {p.overdue} atras.
+                          </span>
+                        )}
+                        {p.at_risk > 0 && (
+                          <span className="inline-flex items-center rounded-full bg-orange-500/10 text-orange-600 border border-orange-500/20 px-2 py-0.5 text-[10px] font-semibold">
+                            {p.at_risk} risco
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
+          </div>
         </TabsContent>
       </Tabs>
 

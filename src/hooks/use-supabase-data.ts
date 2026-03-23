@@ -922,17 +922,3 @@ export function useTaskStatusEvents() {
     },
   });
 }
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase
-        .from('project_templates')
-        .delete()
-        .eq('id', id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['project-templates'] });
-    },
-  });
-}
