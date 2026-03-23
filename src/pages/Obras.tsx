@@ -14,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   Plus, Building2, MapPin, Calendar, Users, Search, Filter, Loader2, Pencil,
   LayoutGrid, GanttChart as GanttIcon, TrendingUp, FileCheck, Landmark, ScrollText,
-  HardHat, PauseCircle, CheckCircle2, ClipboardList, BarChart3, TreePine
+  HardHat, PauseCircle, CheckCircle2, ClipboardList, BarChart3, TreePine, Layers
 } from 'lucide-react';
 import { useProjects, useCreateProject, useUpdateProject, useAllProjectPhases, useTasks, useProfiles, useSquadMembers } from '@/hooks/use-supabase-data';
 import ProjectBudgetManager from '@/components/obras/ProjectBudgetManager';
@@ -22,6 +22,7 @@ import DeadlineCompatibility from '@/components/obras/DeadlineCompatibility';
 import GanttChart from '@/components/obras/GanttChart';
 import ProjectPhasesManager from '@/components/obras/ProjectPhasesManager';
 import WBSImportModal from '@/components/obras/WBSImportModal';
+import ProjectTemplateModal from '@/components/obras/ProjectTemplateModal';
 import { useToast } from '@/hooks/use-toast';
 import type { ProjectStatus } from '@/types';
 
@@ -62,7 +63,7 @@ export default function Obras() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'cards' | 'gantt'>('cards');
   const [wbsModalOpen, setWbsModalOpen] = useState(false);
-
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [form, setForm] = useState({ name: '', address: '', client_name: '', start_date: '', end_date: '', budget: '', description: '', status: 'PLANNING' });
 
   const allProjects = (projects as any[] || []).map(p => ({
@@ -133,6 +134,9 @@ export default function Obras() {
           <p className="text-sm text-muted-foreground">Pipeline completo dos empreendimentos</p>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" className="gap-2" onClick={() => setTemplateModalOpen(true)}>
+            <Layers className="h-4 w-4" /> Templates
+          </Button>
           <Button variant="outline" className="gap-2" onClick={() => setWbsModalOpen(true)}>
             <TreePine className="h-4 w-4" /> Importar EAP
           </Button>
@@ -172,6 +176,7 @@ export default function Obras() {
         </Dialog>
         </div>
         <WBSImportModal open={wbsModalOpen} onOpenChange={setWbsModalOpen} />
+        <ProjectTemplateModal open={templateModalOpen} onOpenChange={setTemplateModalOpen} />
       </div>
 
       {/* Pipeline Dashboard */}
