@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { useProjects, useCreateProjectPhase, useCreateTask, useWbsTemplates, useCreateWbsTemplate, useDeleteWbsTemplate } from '@/hooks/use-supabase-data';
+import { useProjects, useCreateProjectPhase, useCreateTask, useWbsTemplates, useCreateWbsTemplate, useDeleteWbsTemplate, useSquads, useAddTaskSquad } from '@/hooks/use-supabase-data';
 import { useAuth } from '@/contexts/AuthContext';
 import { Upload, Loader2, Trash2, ChevronRight, ChevronDown, FileUp, TreePine, LayoutTemplate, Image, Save, BookmarkPlus } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
