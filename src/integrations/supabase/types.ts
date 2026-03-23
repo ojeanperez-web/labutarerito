@@ -908,6 +908,45 @@ export type Database = {
           },
         ]
       }
+      task_squads: {
+        Row: {
+          created_at: string
+          id: string
+          role: string
+          squad_id: string
+          task_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role?: string
+          squad_id: string
+          task_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: string
+          squad_id?: string
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_squads_squad_id_fkey"
+            columns: ["squad_id"]
+            isOneToOne: false
+            referencedRelation: "squads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_squads_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       task_status_events: {
         Row: {
           changed_at: string
