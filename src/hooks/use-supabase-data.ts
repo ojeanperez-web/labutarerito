@@ -922,29 +922,3 @@ export function useAllTaskStatusEvents() {
     },
   });
 }
-  return useQuery({
-    queryKey: ['task-squads'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('task_squads')
-        .select('*');
-      if (error) throw error;
-      return data;
-    },
-  });
-}
-
-// ─── Task Status Events ───
-export function useTaskStatusEvents() {
-  return useQuery({
-    queryKey: ['task-status-events'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('task_status_events')
-        .select('*')
-        .order('changed_at', { ascending: false });
-      if (error) throw error;
-      return data;
-    },
-  });
-}
