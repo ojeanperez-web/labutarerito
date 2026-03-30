@@ -1,85 +1,94 @@
-
-
-## Integração com API Prevision — Sincronização de Obras e Cronograma
+## Reestruturar EAP: Etapas → Tarefas → Checklists com Progresso em Cascata
 
 ### Contexto
 
-A API Prevision (`api.prevision.com.br`) oferece endpoints REST para Construction e Incorporation, com autenticação via Bearer JWT. A documentação OpenAPI completa foi analisada.
+A EAP precisa seguir uma regra clara:
 
-### Pré-requisito: Token de API
+- **Número inteiro** (1, 2, 3...) = **ETAPA** (fase do projeto, tabela `project_phases`)
+- **X.Y** (4.1, 5.2, 6.1...) = **TAREFA** (tabela `tasks`, visível no dashboard Tarefas)
+- **X.Y.Z+** (6.1.1, 6.2.3...) = **Checklist** dentro da tarefa pai (tabela `task_checklist_items`)
 
-Antes de implementar, será solicitado o **Token de API da Prevision** via ferramenta de secrets. Ele é obtido na plataforma Prevision, no menu do usuário, opção "API key".
+Ao concluir tarefas, o progresso da etapa e do projeto deve ser recalculado automaticamente.
 
-### O que sera construido
+### O que sera feito
 
-**1. Migração: tabela `prevision_sync`**
+**1. Migração: vincular tarefas a etapas**
 
-Vincula projetos locais a projetos da Prevision:
-- `id`, `project_id` (FK projects), `prevision_project_id` (text)
-- `prevision_type` (construction | incorporation)
-- `last_synced_at`, `sync_config` (JSONB)
-- RLS: Directors/Managers podem gerenciar
+Adicionar coluna `phase_id` na tabela `tasks` (referenciando `project_phases.id`). Isso permite calcular o progresso de cada etapa com base nas tarefas concluídas.
 
-**2. Edge Function `sync-prevision`**
+**2. Refatorar a lógica de importação da EAP** (`WBSImportModal.tsx`)
 
-Proxy seguro com 3 ações:
-- `list-projects`: chama `/construction/api/v1/projects` + `/incorporation/api/v1/projects`
-- `get-schedule`: chama `/construction/api/v1/projects/{id}/schedule` → retorna `ScheduleActivity[]`
-- `get-incorporation`: chama `/incorporation/api/v1/projects/{id}` → retorna `IncorporationTask[]`
+Regra de mapeamento:
 
-Autenticação: Bearer token armazenado como secret `PREVISION_API_TOKEN`.
+- Nível 1 (código sem ponto: `1`, `2`, `6`) → cria `project_phase`
+- Nível 2 (um ponto: `4.1`, `6.2`) → cria `task` vinculada à fase, com `phase_id`
+- Nível 3+ (dois ou mais pontos: `6.1.1`, `6.2.3`) → cria `task_checklist_item` na tarefa pai do nível 2
 
-**3. Mapeamento de dados**
+Etapas sem sub-itens (ex: `1 - Documentação Preliminar`) criam uma tarefa única com mesmo nome vinculada à fase.
 
-```text
-Prevision                                    →  IzzyPlan
-─────────────────────────────────────────────────────────
-ScheduleActivity.service                     →  tasks.title
-ScheduleActivity.start_date / end_date       →  tasks.start_at / due_date
-ScheduleActivity.physical_progress_%_realized→  progresso (descrição)
-ScheduleActivity.responsible                 →  tasks.description
-ScheduleActivity.critical_path               →  tasks.priority = critical
-ScheduleActivity.delay_reasons               →  task_comments (automático)
-IncorporationTask.name                       →  tasks.title
-IncorporationTask.wbs_code                   →  hierarquia fase/tarefa
-IncorporationTask.start_date / end_date      →  tasks.start_at / due_date
-IncorporationTask.is_critical                →  tasks.priority = critical
-IncorporationTask.realized_progress          →  progresso
-```
+**3. Cálculo automático de progresso em cascata**
 
-**4. UI: Modal de Sincronização + Hook**
+Criar um trigger no banco que recalcula:
 
-- `src/components/obras/PrevisionSyncModal.tsx`: modal com 2 etapas
-  - Lista projetos Prevision (construction + incorporation)
-  - Permite vincular a um projeto local e importar atividades como tarefas
-- `src/hooks/use-prevision-sync.ts`: hooks para invocar a edge function e gerenciar vinculos
-- Botão "Sincronizar Prevision" no header de `Obras.tsx`
+- `project_phases.progress_percent` = % de tarefas DONE naquela fase
+- `projects.progress_percent` = média ponderada das fases (por quantidade de tarefas)
 
-**5. Re-sincronização**
+O trigger dispara a cada UPDATE em `tasks.status` (quando muda para/de DONE).
 
-Ao re-sincronizar, atualiza datas e progresso das tarefas já vinculadas (match por título + prevision_project_id), sem duplicar.
+**4. Atualizar UI para exibir progresso calculado**
+
+- Cards de projeto em `Obras.tsx`: remover slider manual de progresso, usar valor calculado automaticamente
+- Cards de etapa em `ProjectPhasesManager.tsx`: exibir progresso baseado nas tarefas vinculadas
+- Filtro de tarefas por etapa no dashboard `Tarefas.tsx`: novo filtro por fase
+
+**5. Atualizar hooks de dados**
+
+- `useCreateTask`: incluir `phase_id` nos dados enviados
+- `useTasks`: incluir `phase_id` nos retornos
+- Novo: `useTasksByPhase(phaseId)` para listar tarefas de uma etapa
+
+6. Atualização do template.  
+o template podera ser editado para o melhor uso a ser definido pelo usuário no momento da abertura do projeto. Importante então repassar as etapas e tarefas antes da criação do projeto, visualmente.  
+O usuário poderá nesse momento linkar etapas e tarefas como pre e pós obirgatoriamento.
 
 ### Arquivos afetados
 
-| Arquivo | Acao |
-|---------|------|
-| Migration SQL | Criar — tabela `prevision_sync` |
-| `supabase/functions/sync-prevision/index.ts` | Criar — edge function proxy |
-| `src/components/obras/PrevisionSyncModal.tsx` | Criar — modal de sincronização |
-| `src/hooks/use-prevision-sync.ts` | Criar — hooks de integração |
-| `src/pages/Obras.tsx` | Editar — botão de sincronização |
 
-### Rate limits respeitados
+| Arquivo                                         | Acao                                               |
+| ----------------------------------------------- | -------------------------------------------------- |
+| Migration SQL                                   | Criar — `phase_id` em tasks + trigger de progresso |
+| `src/components/obras/WBSImportModal.tsx`       | Editar — nova lógica de mapeamento EAP             |
+| `src/pages/Obras.tsx`                           | Editar — progresso automático (remover slider)     |
+| `src/components/obras/ProjectPhasesManager.tsx` | Editar — mostrar progresso por tarefas             |
+| `src/pages/Tarefas.tsx`                         | Editar — filtro por etapa                          |
+| `src/hooks/use-supabase-data.ts`                | Editar — `phase_id` nos hooks                      |
 
-- Listagem de projetos: 6 req/min
-- Schedule (construction): 12 req/hora
-- Incorporation details: 30 req/min
 
-### Fluxo de implementação
+### Detalhes tecnicos
 
-1. Solicitar o secret `PREVISION_API_TOKEN` ao usuário
-2. Criar migração da tabela `prevision_sync`
-3. Criar edge function `sync-prevision`
-4. Criar componentes e hooks de UI
-5. Integrar no Obras.tsx
+**Trigger SQL de progresso:**
 
+```sql
+-- Ao mudar status de uma task, recalcula progress da phase e do project
+CREATE FUNCTION recalculate_phase_progress()
+  RETURNS trigger AS $$
+  -- Conta tasks DONE / total na phase
+  -- Atualiza project_phases.progress_percent
+  -- Depois recalcula projects.progress_percent como média das fases
+$$;
+
+CREATE TRIGGER trg_recalc_progress
+  AFTER UPDATE OF status ON tasks
+  FOR EACH ROW EXECUTE FUNCTION recalculate_phase_progress();
+```
+
+**Mapeamento de importação (pseudocódigo):**
+
+```text
+Para cada nó da EAP:
+  Se código não tem ponto (ex: "4") → criar phase
+  Se código tem 1 ponto (ex: "4.1") → criar task com phase_id da fase pai
+  Se código tem 2+ pontos (ex: "6.1.1") → criar checklist_item na task "6.1"
+  
+Etapa sem filhos (ex: "1") → criar phase + 1 task automática
+```
