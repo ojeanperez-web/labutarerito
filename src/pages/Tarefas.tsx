@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { LayoutGrid, List, GanttChart, Plus, Filter, X, AlertTriangle, Loader2 } from 'lucide-react';
+import { LayoutGrid, List, GanttChart, Plus, Filter, X, AlertTriangle, Loader2, Link2 } from 'lucide-react';
 import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-pangea/dnd';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -8,7 +8,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { useTasks, useUpdateTask, useCreateTask, useCreateStatusEvent, useProjects, useProfiles, useAllProjectPhases } from '@/hooks/use-supabase-data';
+import { useTasks, useUpdateTask, useCreateTask, useCreateStatusEvent, useProjects, useProfiles, useAllProjectPhases, useTaskDependencies } from '@/hooks/use-supabase-data';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRito } from '@/contexts/RitoContext';
 import { toast } from '@/hooks/use-toast';
@@ -36,19 +36,25 @@ const priorityColors: Record<string, string> = {
   low: 'text-priority-low', medium: 'text-priority-medium', high: 'text-priority-high', critical: 'text-priority-critical',
 };
 
-function TaskCard({ task, profiles, projects, isDragging, onClick }: {
-  task: any; profiles: any[]; projects: any[]; isDragging?: boolean; onClick?: () => void;
+function TaskCard({ task, profiles, projects, isDragging, onClick, blockedByDeps }: {
+  task: any; profiles: any[]; projects: any[]; isDragging?: boolean; onClick?: () => void; blockedByDeps?: boolean;
 }) {
   const owner = profiles.find(p => p.id === task.owner_id);
   const project = projects.find(p => p.id === task.project_id);
 
   return (
-    <Card onClick={onClick} className={`cursor-grab active:cursor-grabbing transition-shadow border border-border/60 ${isDragging ? 'shadow-lg ring-2 ring-primary/20 rotate-1' : 'hover:shadow-md'}`}>
+    <Card onClick={onClick} className={`cursor-grab active:cursor-grabbing transition-shadow border border-border/60 ${isDragging ? 'shadow-lg ring-2 ring-primary/20 rotate-1' : 'hover:shadow-md'} ${blockedByDeps ? 'border-destructive/40' : ''}`}>
       <CardContent className="p-3 space-y-2">
         {project && (
           <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-wide">{project.name}</p>
         )}
         <p className="text-sm font-medium leading-snug">{task.title}</p>
+        {blockedByDeps && (
+          <div className="flex items-center gap-1 text-[10px] text-destructive font-medium">
+            <Link2 className="h-3 w-3" />
+            Aguardando pré-requisitos
+          </div>
+        )}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <span className={`text-xs font-semibold ${priorityColors[task.priority]}`}>
@@ -77,6 +83,7 @@ export default function Tarefas() {
   const { data: projects = [] } = useProjects();
   const { data: profiles = [] } = useProfiles();
   const { data: allPhases = [] } = useAllProjectPhases();
+  const { data: taskDependencies = [] } = useTaskDependencies();
   const updateTask = useUpdateTask();
   const createTask = useCreateTask();
   const createStatusEvent = useCreateStatusEvent();
@@ -151,6 +158,18 @@ export default function Tarefas() {
     const newStatus = destination.droppableId as TaskStatus;
     const oldStatus = source.droppableId as TaskStatus;
     const task = tasks.find((t: any) => t.id === draggableId);
+
+    // Check if task has incomplete dependencies — warn user
+    const hasIncompleteDeps = (newStatus === 'TODO' || newStatus === 'DOING') && taskDependencies.some((d: any) => {
+      if (d.task_id !== draggableId) return false;
+      const depTask = tasks.find((t: any) => t.id === d.depends_on_task_id);
+      return depTask && depTask.status !== 'DONE';
+    });
+
+    if (hasIncompleteDeps) {
+      toast({ title: 'Pré-requisitos pendentes', description: 'Esta tarefa será mantida como bloqueada até que seus pré-requisitos sejam concluídos.', variant: 'destructive' });
+      return;
+    }
 
     const updates: Record<string, any> = { id: draggableId, status: newStatus };
     if (newStatus === 'DONE' && oldStatus !== 'DONE') updates.completed_at = new Date().toISOString();
@@ -281,7 +300,18 @@ export default function Tarefas() {
                           <Draggable key={task.id} draggableId={task.id} index={index}>
                             {(provided, snapshot) => (
                               <div ref={provided.innerRef} {...provided.draggableProps} {...provided.dragHandleProps}>
-                                <TaskCard task={task} profiles={profiles} projects={projects} isDragging={snapshot.isDragging} onClick={() => openTask(task)} />
+                                <TaskCard
+                                  task={task}
+                                  profiles={profiles}
+                                  projects={projects}
+                                  isDragging={snapshot.isDragging}
+                                  onClick={() => openTask(task)}
+                                  blockedByDeps={task.status === 'BLOCKED' && taskDependencies.some((d: any) => {
+                                    if (d.task_id !== task.id) return false;
+                                    const depTask = tasks.find((t: any) => t.id === d.depends_on_task_id);
+                                    return depTask && depTask.status !== 'DONE';
+                                  })}
+                                />
                               </div>
                             )}
                           </Draggable>
