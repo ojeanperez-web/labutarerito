@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { useProjects, useCreateProjectPhase, useCreateTask, useWbsTemplates, useCreateWbsTemplate, useDeleteWbsTemplate, useSquads, useAddTaskSquad } from '@/hooks/use-supabase-data';
 import { useAuth } from '@/contexts/AuthContext';
-import { Upload, Loader2, Trash2, ChevronRight, ChevronDown, FileUp, TreePine, LayoutTemplate, Image, Save, BookmarkPlus } from 'lucide-react';
+import { Upload, Loader2, Trash2, ChevronRight, ChevronDown, FileUp, TreePine, LayoutTemplate, Image, Save, BookmarkPlus, Link2, Link2Off, ArrowRight } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { wbsTemplates, type WBSNode } from '@/data/wbs-templates';
 
