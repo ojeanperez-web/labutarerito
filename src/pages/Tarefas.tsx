@@ -159,6 +159,18 @@ export default function Tarefas() {
     const oldStatus = source.droppableId as TaskStatus;
     const task = tasks.find((t: any) => t.id === draggableId);
 
+    // Check if task has incomplete dependencies — warn user
+    const hasIncompleteDeps = (newStatus === 'TODO' || newStatus === 'DOING') && taskDependencies.some((d: any) => {
+      if (d.task_id !== draggableId) return false;
+      const depTask = tasks.find((t: any) => t.id === d.depends_on_task_id);
+      return depTask && depTask.status !== 'DONE';
+    });
+
+    if (hasIncompleteDeps) {
+      toast({ title: 'Pré-requisitos pendentes', description: 'Esta tarefa será mantida como bloqueada até que seus pré-requisitos sejam concluídos.', variant: 'destructive' });
+      return;
+    }
+
     const updates: Record<string, any> = { id: draggableId, status: newStatus };
     if (newStatus === 'DONE' && oldStatus !== 'DONE') updates.completed_at = new Date().toISOString();
     else if (newStatus !== 'DONE') updates.completed_at = null;
