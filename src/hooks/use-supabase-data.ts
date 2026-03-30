@@ -57,6 +57,10 @@ export function useUpdateTask() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       queryClient.invalidateQueries({ queryKey: ['my-tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks-by-phase'] });
+      queryClient.invalidateQueries({ queryKey: ['project-phases'] });
+      queryClient.invalidateQueries({ queryKey: ['all-project-phases'] });
+      queryClient.invalidateQueries({ queryKey: ['projects'] });
     },
   });
 }
