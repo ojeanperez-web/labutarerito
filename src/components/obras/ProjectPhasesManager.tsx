@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Slider } from '@/components/ui/slider';
 import { Progress } from '@/components/ui/progress';
-import { Plus, Trash2, Loader2, Pencil } from 'lucide-react';
-import { useProjectPhases, useCreateProjectPhase, useUpdateProjectPhase, useDeleteProjectPhase } from '@/hooks/use-supabase-data';
+import { Badge } from '@/components/ui/badge';
+import { Plus, Trash2, Loader2, ChevronDown, ChevronRight } from 'lucide-react';
+import { useProjectPhases, useCreateProjectPhase, useDeleteProjectPhase, useTasks } from '@/hooks/use-supabase-data';
 import { useToast } from '@/hooks/use-toast';
 
 const defaultPhases = [
@@ -18,15 +18,15 @@ interface ProjectPhasesManagerProps {
 
 export default function ProjectPhasesManager({ projectId }: ProjectPhasesManagerProps) {
   const { data: phases, isLoading } = useProjectPhases(projectId);
+  const { data: allTasks } = useTasks();
   const createPhase = useCreateProjectPhase();
-  const updatePhase = useUpdateProjectPhase();
   const deletePhase = useDeleteProjectPhase();
   const { toast } = useToast();
 
   const [newName, setNewName] = useState('');
   const [newStart, setNewStart] = useState('');
   const [newEnd, setNewEnd] = useState('');
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [expandedPhase, setExpandedPhase] = useState<string | null>(null);
 
   const handleAdd = async () => {
     if (!newName.trim()) return;
@@ -61,12 +61,6 @@ export default function ProjectPhasesManager({ projectId }: ProjectPhasesManager
     }
   };
 
-  const handleProgressChange = async (phaseId: string, val: number[]) => {
-    try {
-      await updatePhase.mutateAsync({ id: phaseId, progress_percent: val[0] });
-    } catch { }
-  };
-
   const handleDelete = async (phaseId: string) => {
     try {
       await deletePhase.mutateAsync({ id: phaseId, project_id: projectId });
@@ -75,48 +69,84 @@ export default function ProjectPhasesManager({ projectId }: ProjectPhasesManager
     }
   };
 
+  const getTasksForPhase = (phaseId: string) => {
+    return (allTasks || []).filter((t: any) => t.phase_id === phaseId);
+  };
+
   if (isLoading) {
     return <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
   }
 
   return (
     <div className="space-y-4">
-      {/* Existing phases */}
       {phases && phases.length > 0 ? (
         <div className="space-y-2">
-          {phases.map((phase: any) => (
-            <div key={phase.id} className="flex items-center gap-3 rounded-md border p-3">
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium truncate">{phase.name}</p>
-                {(phase.start_date || phase.end_date) && (
-                  <p className="text-[10px] text-muted-foreground">
-                    {phase.start_date || '?'} → {phase.end_date || '?'}
-                  </p>
-                )}
-              </div>
-              <div className="w-28 shrink-0">
-                {editingId === phase.id ? (
-                  <Slider
-                    defaultValue={[phase.progress_percent]}
-                    max={100}
-                    step={5}
-                    onValueCommit={(val) => { handleProgressChange(phase.id, val); setEditingId(null); }}
-                  />
-                ) : (
-                  <div className="flex items-center gap-1.5">
-                    <Progress value={phase.progress_percent} className="h-1.5 flex-1" />
-                    <span className="text-[10px] text-muted-foreground w-7 text-right">{phase.progress_percent}%</span>
-                    <button onClick={() => setEditingId(phase.id)} className="text-muted-foreground hover:text-primary">
-                      <Pencil className="h-3 w-3" />
-                    </button>
+          {phases.map((phase: any) => {
+            const phaseTasks = getTasksForPhase(phase.id);
+            const doneTasks = phaseTasks.filter((t: any) => t.status === 'DONE').length;
+            const totalTasks = phaseTasks.length;
+            const isExpanded = expandedPhase === phase.id;
+
+            return (
+              <div key={phase.id} className="rounded-md border">
+                <div
+                  className="flex items-center gap-3 p-3 cursor-pointer hover:bg-muted/30"
+                  onClick={() => setExpandedPhase(isExpanded ? null : phase.id)}
+                >
+                  {phaseTasks.length > 0 ? (
+                    isExpanded ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                  ) : (
+                    <span className="w-3.5 shrink-0" />
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium truncate">{phase.name}</p>
+                    {(phase.start_date || phase.end_date) && (
+                      <p className="text-[10px] text-muted-foreground">
+                        {phase.start_date || '?'} → {phase.end_date || '?'}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {totalTasks > 0 && (
+                      <Badge variant="outline" className="text-[10px]">
+                        {doneTasks}/{totalTasks}
+                      </Badge>
+                    )}
+                    <div className="w-20 flex items-center gap-1.5">
+                      <Progress value={phase.progress_percent} className="h-1.5 flex-1" />
+                      <span className="text-[10px] text-muted-foreground w-7 text-right">{phase.progress_percent}%</span>
+                    </div>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+                    onClick={(e) => { e.stopPropagation(); handleDelete(phase.id); }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+
+                {/* Expanded: show tasks linked to this phase */}
+                {isExpanded && phaseTasks.length > 0 && (
+                  <div className="border-t px-3 py-2 bg-muted/10 space-y-1">
+                    {phaseTasks.map((task: any) => (
+                      <div key={task.id} className="flex items-center gap-2 py-1 text-xs">
+                        <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${task.status === 'DONE' ? 'bg-green-500' : task.status === 'BLOCKED' ? 'bg-red-500' : task.status === 'DOING' ? 'bg-blue-500' : 'bg-muted-foreground/40'}`} />
+                        <span className={`flex-1 truncate ${task.status === 'DONE' ? 'line-through text-muted-foreground' : ''}`}>
+                          {task.title}
+                        </span>
+                        <Badge variant="outline" className="text-[9px] h-4">{task.status}</Badge>
+                        {task.due_date && (
+                          <span className="text-[10px] text-muted-foreground">{new Date(task.due_date).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}</span>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
-              <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive" onClick={() => handleDelete(phase.id)}>
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="text-center py-4 space-y-3">
