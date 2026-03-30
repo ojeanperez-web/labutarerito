@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -9,9 +9,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { useProjects, useCreateProjectPhase, useCreateTask, useWbsTemplates, useCreateWbsTemplate, useDeleteWbsTemplate, useSquads, useAddTaskSquad } from '@/hooks/use-supabase-data';
 import { useAuth } from '@/contexts/AuthContext';
-import { Upload, Loader2, Trash2, ChevronRight, ChevronDown, FileUp, TreePine, LayoutTemplate, Image, Save, BookmarkPlus } from 'lucide-react';
+import { Upload, Loader2, Trash2, ChevronRight, ChevronDown, FileUp, TreePine, LayoutTemplate, Image, Save, BookmarkPlus, Link2, Link2Off, ArrowRight } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { wbsTemplates, type WBSNode } from '@/data/wbs-templates';
+import { Badge } from '@/components/ui/badge';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+
+// Dependency = { from: code (prerequisite), to: code (depends on) }
+interface WBSDependency {
+  from: string; // prerequisite code
+  to: string;   // dependent code
+}
 
 interface WBSImportModalProps {
   open: boolean;
@@ -28,20 +36,48 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
-function TreeNode({ node, depth = 0, onRemove }: { node: WBSNode; depth?: number; onRemove: (code: string) => void }) {
+function TreeNode({ 
+  node, depth = 0, onRemove, 
+  linkingMode, linkingFrom, onLinkClick, dependencies, onRemoveDep,
+  allNodes
+}: { 
+  node: WBSNode; depth?: number; onRemove: (code: string) => void;
+  linkingMode?: boolean;
+  linkingFrom?: string | null;
+  onLinkClick?: (code: string) => void;
+  dependencies?: WBSDependency[];
+  onRemoveDep?: (from: string, to: string) => void;
+  allNodes?: { code: string; name: string }[];
+}) {
   const [expanded, setExpanded] = useState(true);
   const hasChildren = node.children && node.children.filter(c => !c._removed).length > 0;
 
   if (node._removed) return null;
 
+  const isLinkSource = linkingFrom === node.code;
+  const canBeTarget = linkingMode && linkingFrom && linkingFrom !== node.code;
+  
+  // Dependencies where this node is involved
+  const depsFrom = (dependencies || []).filter(d => d.from === node.code);
+  const depsTo = (dependencies || []).filter(d => d.to === node.code);
+
+  const getNodeName = (code: string) => {
+    const n = (allNodes || []).find(x => x.code === code);
+    return n ? `${n.code} - ${n.name}` : code;
+  };
+
   return (
     <div>
       <div
-        className="flex items-center gap-1.5 py-1 px-1 rounded hover:bg-muted/50 group"
+        className={`flex items-center gap-1.5 py-1 px-1 rounded group transition-colors ${
+          isLinkSource ? 'bg-primary/10 ring-1 ring-primary/30' : 
+          canBeTarget ? 'hover:bg-blue-50 dark:hover:bg-blue-950/30 cursor-pointer' : 'hover:bg-muted/50'
+        }`}
         style={{ paddingLeft: `${depth * 20 + 4}px` }}
+        onClick={canBeTarget ? () => onLinkClick?.(node.code) : undefined}
       >
         {hasChildren ? (
-          <button onClick={() => setExpanded(!expanded)} className="shrink-0 text-muted-foreground hover:text-foreground">
+          <button onClick={(e) => { e.stopPropagation(); setExpanded(!expanded); }} className="shrink-0 text-muted-foreground hover:text-foreground">
             {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
           </button>
         ) : (
@@ -49,15 +85,79 @@ function TreeNode({ node, depth = 0, onRemove }: { node: WBSNode; depth?: number
         )}
         <span className="text-xs font-mono text-muted-foreground shrink-0">{node.code}</span>
         <span className="text-sm flex-1 truncate">{node.name}</span>
-        <button
-          onClick={() => onRemove(node.code)}
-          className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </button>
+        
+        {/* Dependency badges */}
+        {depsTo.length > 0 && (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Badge variant="outline" className="text-[9px] h-4 gap-0.5 shrink-0 cursor-help">
+                  <ArrowRight className="h-2.5 w-2.5" /> {depsTo.length} pré
+                </Badge>
+              </TooltipTrigger>
+              <TooltipContent side="left" className="max-w-[250px]">
+                <p className="text-xs font-medium mb-1">Pré-requisitos:</p>
+                {depsTo.map(d => (
+                  <div key={d.from} className="flex items-center gap-1 text-xs">
+                    <span className="truncate">{getNodeName(d.from)}</span>
+                    <button onClick={(e) => { e.stopPropagation(); onRemoveDep?.(d.from, d.to); }} className="text-destructive hover:text-destructive/80 shrink-0">
+                      <Link2Off className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
+        {depsFrom.length > 0 && (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Badge variant="secondary" className="text-[9px] h-4 gap-0.5 shrink-0 cursor-help">
+                  {depsFrom.length} pós
+                </Badge>
+              </TooltipTrigger>
+              <TooltipContent side="left" className="max-w-[250px]">
+                <p className="text-xs font-medium mb-1">Dependentes:</p>
+                {depsFrom.map(d => (
+                  <div key={d.to} className="flex items-center gap-1 text-xs">
+                    <span className="truncate">{getNodeName(d.to)}</span>
+                    <button onClick={(e) => { e.stopPropagation(); onRemoveDep?.(d.from, d.to); }} className="text-destructive hover:text-destructive/80 shrink-0">
+                      <Link2Off className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
+
+        {/* Link button (only in linking mode as source selector) */}
+        {linkingMode && !linkingFrom && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onLinkClick?.(node.code); }}
+            className="opacity-0 group-hover:opacity-100 text-blue-500 hover:text-blue-600 transition-opacity shrink-0"
+            title="Definir como pré-requisito"
+          >
+            <Link2 className="h-3.5 w-3.5" />
+          </button>
+        )}
+
+        {!linkingMode && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onRemove(node.code); }}
+            className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity shrink-0"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
       {expanded && hasChildren && node.children!.map(child => (
-        <TreeNode key={child.code} node={child} depth={depth + 1} onRemove={onRemove} />
+        <TreeNode 
+          key={child.code} node={child} depth={depth + 1} onRemove={onRemove}
+          linkingMode={linkingMode} linkingFrom={linkingFrom} onLinkClick={onLinkClick}
+          dependencies={dependencies} onRemoveDep={onRemoveDep} allNodes={allNodes}
+        />
       ))}
     </div>
   );
@@ -125,6 +225,50 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
   const [saveEmoji, setSaveEmoji] = useState('📋');
   const [saveDescription, setSaveDescription] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Dependency linking state
+  const [dependencies, setDependencies] = useState<WBSDependency[]>([]);
+  const [linkingMode, setLinkingMode] = useState(false);
+  const [linkingFrom, setLinkingFrom] = useState<string | null>(null);
+
+  // Collect all flat nodes for name lookups
+  const allFlatNodes = useMemo(() => {
+    if (!wbs) return [];
+    const result: { code: string; name: string }[] = [];
+    const flatten = (nodes: WBSNode[]) => {
+      for (const n of nodes) {
+        if (n._removed) continue;
+        result.push({ code: n.code, name: n.name });
+        if (n.children) flatten(n.children);
+      }
+    };
+    flatten(wbs);
+    return result;
+  }, [wbs]);
+
+  const handleLinkClick = (code: string) => {
+    if (!linkingFrom) {
+      // First click: set source (prerequisite)
+      setLinkingFrom(code);
+    } else {
+      // Second click: set target (dependent) and create link
+      if (code === linkingFrom) {
+        setLinkingFrom(null);
+        return;
+      }
+      // Prevent duplicates
+      const exists = dependencies.some(d => d.from === linkingFrom && d.to === code);
+      if (!exists) {
+        setDependencies(prev => [...prev, { from: linkingFrom!, to: code }]);
+        toast({ title: 'Dependência criada', description: `${linkingFrom} → ${code}` });
+      }
+      setLinkingFrom(null);
+    }
+  };
+
+  const handleRemoveDep = (from: string, to: string) => {
+    setDependencies(prev => prev.filter(d => !(d.from === from && d.to === to)));
+  };
 
   const handleFiles = useCallback(async (files: FileList | null) => {
     if (!files) return;
@@ -377,13 +521,32 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
         }
       }
 
+      // ── Create task_dependencies from user-defined links ──
+      let depsCreated = 0;
+      for (const dep of dependencies) {
+        const fromTaskId = taskMap.get(dep.from);
+        const toTaskId = taskMap.get(dep.to);
+        if (fromTaskId && toTaskId) {
+          try {
+            await supabase.from('task_dependencies').insert({
+              task_id: toTaskId,
+              depends_on_task_id: fromTaskId,
+            });
+            depsCreated++;
+          } catch {}
+        }
+      }
+
       toast({ 
         title: `Importação concluída!`, 
-        description: `${phasesCreated} etapas, ${tasksCreated} tarefas e ${checklistsCreated} checklists criados.` 
+        description: `${phasesCreated} etapas, ${tasksCreated} tarefas, ${checklistsCreated} checklists e ${depsCreated} dependências criados.` 
       });
       onOpenChange(false);
       setWbs(null);
       setImages([]);
+      setDependencies([]);
+      setLinkingMode(false);
+      setLinkingFrom(null);
     } catch (e: any) {
       toast({ title: 'Erro ao importar', description: e.message, variant: 'destructive' });
     } finally {
@@ -542,18 +705,46 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
           {/* Preview & Import */}
           {wbs && (
             <>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <p className="text-sm text-muted-foreground">
-                  {countNodes(wbs)} itens encontrados. Remova os que não deseja importar.
+                  {countNodes(wbs)} itens · {dependencies.length} dependência{dependencies.length !== 1 ? 's' : ''}
                 </p>
-                <Button variant="outline" size="sm" onClick={() => { setWbs(null); setImages([]); setShowSaveForm(false); }}>
-                  Recomeçar
-                </Button>
+                <div className="flex gap-1.5">
+                  <Button
+                    variant={linkingMode ? 'default' : 'outline'}
+                    size="sm"
+                    className="gap-1.5 text-xs"
+                    onClick={() => { setLinkingMode(!linkingMode); setLinkingFrom(null); }}
+                  >
+                    <Link2 className="h-3.5 w-3.5" />
+                    {linkingMode ? (linkingFrom ? 'Clique no dependente...' : 'Clique no pré-requisito...') : 'Vincular'}
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => { setWbs(null); setImages([]); setShowSaveForm(false); setDependencies([]); setLinkingMode(false); setLinkingFrom(null); }}>
+                    Recomeçar
+                  </Button>
+                </div>
               </div>
+
+              {linkingMode && (
+                <div className="text-xs bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 rounded-md px-3 py-2">
+                  {!linkingFrom 
+                    ? '1️⃣ Clique no item que é pré-requisito (deve ser feito primeiro)' 
+                    : `2️⃣ Agora clique no item que depende de "${linkingFrom}"`}
+                  {linkingFrom && (
+                    <Button variant="ghost" size="sm" className="ml-2 h-5 text-xs px-1" onClick={() => setLinkingFrom(null)}>Cancelar</Button>
+                  )}
+                </div>
+              )}
 
               <ScrollArea className="flex-1 border rounded-lg p-2 min-h-[200px] max-h-[400px]">
                 {wbs.map(theme => (
-                  <TreeNode key={theme.code} node={theme} onRemove={handleRemoveNode} />
+                  <TreeNode 
+                    key={theme.code} node={theme} onRemove={handleRemoveNode}
+                    linkingMode={linkingMode} linkingFrom={linkingFrom} 
+                    onLinkClick={handleLinkClick}
+                    dependencies={dependencies} onRemoveDep={handleRemoveDep}
+                    allNodes={allFlatNodes}
+                  />
                 ))}
               </ScrollArea>
 
