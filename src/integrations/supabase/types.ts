@@ -1099,6 +1099,7 @@ export type Database = {
           id: string
           org_id: string
           owner_id: string | null
+          phase_id: string | null
           priority: Database["public"]["Enums"]["task_priority"]
           project_id: string | null
           purpose: string | null
@@ -1122,6 +1123,7 @@ export type Database = {
           id?: string
           org_id?: string
           owner_id?: string | null
+          phase_id?: string | null
           priority?: Database["public"]["Enums"]["task_priority"]
           project_id?: string | null
           purpose?: string | null
@@ -1145,6 +1147,7 @@ export type Database = {
           id?: string
           org_id?: string
           owner_id?: string | null
+          phase_id?: string | null
           priority?: Database["public"]["Enums"]["task_priority"]
           project_id?: string | null
           purpose?: string | null
@@ -1168,6 +1171,13 @@ export type Database = {
             columns: ["owner_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_phase_id_fkey"
+            columns: ["phase_id"]
+            isOneToOne: false
+            referencedRelation: "project_phases"
             referencedColumns: ["id"]
           },
           {
