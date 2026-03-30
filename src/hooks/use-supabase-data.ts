@@ -80,6 +80,27 @@ export function useCreateTask() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       queryClient.invalidateQueries({ queryKey: ['my-tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks-by-phase'] });
+      queryClient.invalidateQueries({ queryKey: ['project-phases'] });
+      queryClient.invalidateQueries({ queryKey: ['all-project-phases'] });
+      queryClient.invalidateQueries({ queryKey: ['projects'] });
+    },
+  });
+}
+
+// ─── Tasks by Phase ───
+export function useTasksByPhase(phaseId?: string) {
+  return useQuery({
+    queryKey: ['tasks-by-phase', phaseId],
+    enabled: !!phaseId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('tasks')
+        .select('*')
+        .eq('phase_id', phaseId!)
+        .order('created_at');
+      if (error) throw error;
+      return data;
     },
   });
 }
