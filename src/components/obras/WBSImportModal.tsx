@@ -521,13 +521,32 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
         }
       }
 
+      // ── Create task_dependencies from user-defined links ──
+      let depsCreated = 0;
+      for (const dep of dependencies) {
+        const fromTaskId = taskMap.get(dep.from);
+        const toTaskId = taskMap.get(dep.to);
+        if (fromTaskId && toTaskId) {
+          try {
+            await supabase.from('task_dependencies').insert({
+              task_id: toTaskId,
+              depends_on_task_id: fromTaskId,
+            });
+            depsCreated++;
+          } catch {}
+        }
+      }
+
       toast({ 
         title: `Importação concluída!`, 
-        description: `${phasesCreated} etapas, ${tasksCreated} tarefas e ${checklistsCreated} checklists criados.` 
+        description: `${phasesCreated} etapas, ${tasksCreated} tarefas, ${checklistsCreated} checklists e ${depsCreated} dependências criados.` 
       });
       onOpenChange(false);
       setWbs(null);
       setImages([]);
+      setDependencies([]);
+      setLinkingMode(false);
+      setLinkingFrom(null);
     } catch (e: any) {
       toast({ title: 'Erro ao importar', description: e.message, variant: 'destructive' });
     } finally {
