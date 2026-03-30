@@ -279,7 +279,6 @@ export default function Obras() {
           {filtered.map(p => {
             const sc = statusConfig[p.status];
             const StatusIcon = sc.icon;
-            const isEditing = editingId === p.id;
 
             const handleStatusChange = async (newStatus: string) => {
               try {
@@ -288,12 +287,6 @@ export default function Obras() {
               } catch (e: any) {
                 toast({ title: 'Erro', description: e.message, variant: 'destructive' });
               }
-            };
-
-            const handleProgressChange = async (val: number[]) => {
-              try {
-                await updateProject.mutateAsync({ id: p.id, progress_percent: val[0] });
-              } catch {}
             };
 
             return (
