@@ -16,7 +16,7 @@ import {
   LayoutGrid, GanttChart as GanttIcon, TrendingUp, FileCheck, Landmark, ScrollText,
   HardHat, PauseCircle, CheckCircle2, ClipboardList, BarChart3, TreePine, Layers, RefreshCw
 } from 'lucide-react';
-import { useProjects, useCreateProject, useUpdateProject, useAllProjectPhases, useTasks, useProfiles, useSquadMembers } from '@/hooks/use-supabase-data';
+import { useProjects, useCreateProject, useUpdateProject, useAllProjectPhases, useTasks, useProfiles, useSquadMembers, useTaskDependencies } from '@/hooks/use-supabase-data';
 import ProjectBudgetManager from '@/components/obras/ProjectBudgetManager';
 import DeadlineCompatibility from '@/components/obras/DeadlineCompatibility';
 import GanttChart from '@/components/obras/GanttChart';
