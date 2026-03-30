@@ -107,7 +107,7 @@ export default function Tarefas() {
       if (filterPhase !== 'all' && t.phase_id !== filterPhase) return false;
       return true;
     });
-  }, [tasks, filterProject, filterPriority, filterOwner]);
+  }, [tasks, filterProject, filterPriority, filterOwner, filterPhase]);
 
   const taskOwnerIds = [...new Set(tasks.map((t: any) => t.owner_id).filter(Boolean))];
 
