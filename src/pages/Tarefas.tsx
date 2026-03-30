@@ -8,7 +8,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { useTasks, useUpdateTask, useCreateTask, useCreateStatusEvent, useProjects, useProfiles } from '@/hooks/use-supabase-data';
+import { useTasks, useUpdateTask, useCreateTask, useCreateStatusEvent, useProjects, useProfiles, useAllProjectPhases } from '@/hooks/use-supabase-data';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRito } from '@/contexts/RitoContext';
 import { toast } from '@/hooks/use-toast';
@@ -76,6 +76,7 @@ export default function Tarefas() {
   const { data: tasks = [], isLoading } = useTasks();
   const { data: projects = [] } = useProjects();
   const { data: profiles = [] } = useProfiles();
+  const { data: allPhases = [] } = useAllProjectPhases();
   const updateTask = useUpdateTask();
   const createTask = useCreateTask();
   const createStatusEvent = useCreateStatusEvent();
@@ -93,18 +94,20 @@ export default function Tarefas() {
   const [filterProject, setFilterProject] = useState<string>('all');
   const [filterPriority, setFilterPriority] = useState<string>('all');
   const [filterOwner, setFilterOwner] = useState<string>('all');
+  const [filterPhase, setFilterPhase] = useState<string>('all');
 
-  const hasFilters = filterProject !== 'all' || filterPriority !== 'all' || filterOwner !== 'all';
-  const clearFilters = () => { setFilterProject('all'); setFilterPriority('all'); setFilterOwner('all'); };
+  const hasFilters = filterProject !== 'all' || filterPriority !== 'all' || filterOwner !== 'all' || filterPhase !== 'all';
+  const clearFilters = () => { setFilterProject('all'); setFilterPriority('all'); setFilterOwner('all'); setFilterPhase('all'); };
 
   const filteredTasks = useMemo(() => {
     return tasks.filter((t: any) => {
       if (filterProject !== 'all' && t.project_id !== filterProject) return false;
       if (filterPriority !== 'all' && t.priority !== filterPriority) return false;
       if (filterOwner !== 'all' && t.owner_id !== filterOwner) return false;
+      if (filterPhase !== 'all' && t.phase_id !== filterPhase) return false;
       return true;
     });
-  }, [tasks, filterProject, filterPriority, filterOwner]);
+  }, [tasks, filterProject, filterPriority, filterOwner, filterPhase]);
 
   const taskOwnerIds = [...new Set(tasks.map((t: any) => t.owner_id).filter(Boolean))];
 
@@ -234,6 +237,15 @@ export default function Tarefas() {
               const u = profiles.find((p: any) => p.id === id);
               return u ? <SelectItem key={id as string} value={id as string}>{u.name}</SelectItem> : null;
             })}
+          </SelectContent>
+        </Select>
+        <Select value={filterPhase} onValueChange={setFilterPhase}>
+          <SelectTrigger className="h-8 w-[150px] text-xs"><SelectValue placeholder="Etapa" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todas etapas</SelectItem>
+            {(allPhases as any[]).map((ph: any) => (
+              <SelectItem key={ph.id} value={ph.id}>{ph.name}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
         {hasFilters && (

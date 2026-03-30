@@ -229,7 +229,6 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
           .eq('squad_id', projectSquadId);
 
         if (members && members.length > 0) {
-          // Get profiles and roles for these members
           const memberUserIds = members.map(m => m.user_id);
           const { data: memberProfiles } = await supabase
             .from('profiles')
@@ -244,7 +243,6 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
           const rolesMap = new Map((memberRoles || []).map(r => [r.user_id, r.role]));
           const profilesMap = new Map((memberProfiles || []).map(p => [p.user_id, p.id]));
 
-          // Coordinator becomes owner, collaborators become collaborator_ids
           for (const uid of memberUserIds) {
             const role = rolesMap.get(uid);
             const profileId = profilesMap.get(uid);
@@ -258,64 +256,131 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
         }
       }
 
-      // Also try to match task names to squad names for task_squads auto-linking
       const squadNameMap = new Map(
         (allSquads as any[] || []).map((s: any) => [s.name.toLowerCase(), s.id])
       );
 
-      const activeThemes = wbs.filter(t => !t._removed);
-      for (let i = 0; i < activeThemes.length; i++) {
-        const theme = activeThemes[i];
-        await createPhase.mutateAsync({
-          project_id: projectId,
-          name: `${theme.code} - ${theme.name}`,
-          sort_order: i,
-        });
+      // ── NEW EAP MAPPING LOGIC ──
+      // Level 1 (no dot) → Phase
+      // Level 2 (one dot, e.g. 4.1) → Task linked to phase
+      // Level 3+ (two+ dots, e.g. 6.1.1) → Checklist item on level-2 task
+      
+      const activeNodes = wbs.filter(n => !n._removed);
+      const phaseMap = new Map<string, string>(); // code -> phase_id
+      const taskMap = new Map<string, string>();   // code -> task_id
+      let phasesCreated = 0;
+      let tasksCreated = 0;
+      let checklistsCreated = 0;
+
+      // Helper to get dot level
+      const getDotLevel = (code: string) => code.split('.').length - 1;
+
+      // Flatten all active nodes recursively
+      const flatNodes: { code: string; name: string; level: number }[] = [];
+      const flatten = (nodes: WBSNode[]) => {
+        for (const n of nodes) {
+          if (n._removed) continue;
+          flatNodes.push({ code: n.code, name: n.name, level: getDotLevel(n.code) });
+          if (n.children) flatten(n.children);
+        }
+      };
+      flatten(wbs);
+
+      // Check which level-0 nodes have children
+      const level0HasChildren = new Set<string>();
+      for (const n of flatNodes) {
+        if (n.level >= 1) {
+          const parentCode = n.code.split('.')[0];
+          level0HasChildren.add(parentCode);
+        }
       }
 
-      const leaves = collectLeafTasks(wbs);
-      for (const leaf of leaves) {
-        const taskData: Record<string, any> = {
-          title: `${leaf.code} - ${leaf.name}`,
-          project_id: projectId,
-          status: 'BACKLOG' as const,
-          priority: 'medium' as const,
-          squad_id: projectSquadId || null,
-        };
+      // Process all nodes in order
+      for (const node of flatNodes) {
+        if (node.level === 0) {
+          // Level 1 → Create Phase
+          const phase = await createPhase.mutateAsync({
+            project_id: projectId,
+            name: `${node.code} - ${node.name}`,
+            sort_order: phasesCreated,
+          });
+          phaseMap.set(node.code, phase.id);
+          phasesCreated++;
 
-        if (coordinatorProfileId) {
-          taskData.owner_id = coordinatorProfileId;
-        }
-        if (collaboratorProfileIds.length > 0) {
-          taskData.collaborator_ids = collaboratorProfileIds;
-        }
+          // If this phase has no sub-items, create a single task
+          if (!level0HasChildren.has(node.code)) {
+            const taskData: Record<string, any> = {
+              title: `${node.code} - ${node.name}`,
+              project_id: projectId,
+              phase_id: phase.id,
+              status: 'BACKLOG' as const,
+              priority: 'medium' as const,
+              squad_id: projectSquadId || null,
+            };
+            if (coordinatorProfileId) taskData.owner_id = coordinatorProfileId;
+            if (collaboratorProfileIds.length > 0) taskData.collaborator_ids = collaboratorProfileIds;
+            
+            const newTask = await createTask.mutateAsync(taskData);
+            taskMap.set(node.code, newTask.id);
+            tasksCreated++;
 
-        const newTask = await createTask.mutateAsync(taskData);
+            if (newTask?.id && projectSquadId) {
+              try { await addTaskSquad.mutateAsync({ task_id: newTask.id, squad_id: projectSquadId }); } catch {}
+            }
+          }
+        } else if (node.level === 1) {
+          // Level 2 (X.Y) → Create Task linked to phase
+          const parentPhaseCode = node.code.split('.')[0];
+          const phaseId = phaseMap.get(parentPhaseCode);
 
-        // Auto-link squads based on task name matching
-        if (newTask?.id) {
-          const taskNameLower = leaf.name.toLowerCase();
-          for (const [squadName, squadId] of squadNameMap) {
-            if (taskNameLower.includes(squadName) || squadName.includes(taskNameLower)) {
-              try {
-                await addTaskSquad.mutateAsync({ task_id: newTask.id, squad_id: squadId });
-              } catch {
-                // ignore duplicate or permission errors
+          const taskData: Record<string, any> = {
+            title: `${node.code} - ${node.name}`,
+            project_id: projectId,
+            phase_id: phaseId || null,
+            status: 'BACKLOG' as const,
+            priority: 'medium' as const,
+            squad_id: projectSquadId || null,
+          };
+          if (coordinatorProfileId) taskData.owner_id = coordinatorProfileId;
+          if (collaboratorProfileIds.length > 0) taskData.collaborator_ids = collaboratorProfileIds;
+
+          const newTask = await createTask.mutateAsync(taskData);
+          taskMap.set(node.code, newTask.id);
+          tasksCreated++;
+
+          // Auto-link squads
+          if (newTask?.id) {
+            const taskNameLower = node.name.toLowerCase();
+            for (const [squadName, squadId] of squadNameMap) {
+              if (taskNameLower.includes(squadName) || squadName.includes(taskNameLower)) {
+                try { await addTaskSquad.mutateAsync({ task_id: newTask.id, squad_id: squadId }); } catch {}
               }
             }
-          }
-          // Also link project's squad if exists
-          if (projectSquadId) {
-            try {
-              await addTaskSquad.mutateAsync({ task_id: newTask.id, squad_id: projectSquadId });
-            } catch {
-              // ignore duplicate
+            if (projectSquadId) {
+              try { await addTaskSquad.mutateAsync({ task_id: newTask.id, squad_id: projectSquadId }); } catch {}
             }
+          }
+        } else {
+          // Level 3+ (X.Y.Z...) → Create Checklist item on level-2 parent task
+          const parts = node.code.split('.');
+          const parentTaskCode = `${parts[0]}.${parts[1]}`;
+          const parentTaskId = taskMap.get(parentTaskCode);
+
+          if (parentTaskId) {
+            await supabase.from('task_checklist_items').insert({
+              task_id: parentTaskId,
+              text: `${node.code} - ${node.name}`,
+              is_done: false,
+            });
+            checklistsCreated++;
           }
         }
       }
 
-      toast({ title: `Importação concluída!`, description: `${activeThemes.length} fases e ${leaves.length} tarefas criadas com atribuição automática.` });
+      toast({ 
+        title: `Importação concluída!`, 
+        description: `${phasesCreated} etapas, ${tasksCreated} tarefas e ${checklistsCreated} checklists criados.` 
+      });
       onOpenChange(false);
       setWbs(null);
       setImages([]);

@@ -6,13 +6,13 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Slider } from '@/components/ui/slider';
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
-  Plus, Building2, MapPin, Calendar, Users, Search, Filter, Loader2, Pencil,
+  Plus, Building2, MapPin, Calendar, Users, Search, Filter, Loader2,
   LayoutGrid, GanttChart as GanttIcon, TrendingUp, FileCheck, Landmark, ScrollText,
   HardHat, PauseCircle, CheckCircle2, ClipboardList, BarChart3, TreePine, Layers, RefreshCw
 } from 'lucide-react';
@@ -61,7 +61,6 @@ export default function Obras() {
   const [search, setSearch] = useState('');
   const [selectedProject, setSelectedProject] = useState<any>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'cards' | 'gantt'>('cards');
   const [wbsModalOpen, setWbsModalOpen] = useState(false);
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
@@ -280,7 +279,6 @@ export default function Obras() {
           {filtered.map(p => {
             const sc = statusConfig[p.status];
             const StatusIcon = sc.icon;
-            const isEditing = editingId === p.id;
 
             const handleStatusChange = async (newStatus: string) => {
               try {
@@ -289,12 +287,6 @@ export default function Obras() {
               } catch (e: any) {
                 toast({ title: 'Erro', description: e.message, variant: 'destructive' });
               }
-            };
-
-            const handleProgressChange = async (val: number[]) => {
-              try {
-                await updateProject.mutateAsync({ id: p.id, progress_percent: val[0] });
-              } catch {}
             };
 
             return (
@@ -333,18 +325,9 @@ export default function Obras() {
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
                       <span>Progresso</span>
-                      <div className="flex items-center gap-1">
-                        <span className="font-medium">{p.progress_percent}%</span>
-                        <button onClick={(e) => { e.stopPropagation(); setEditingId(isEditing ? null : p.id); }} className="text-muted-foreground hover:text-primary">
-                          <Pencil className="h-3 w-3" />
-                        </button>
-                      </div>
+                      <span className="font-medium">{p.progress_percent}%</span>
                     </div>
-                    {isEditing ? (
-                      <Slider defaultValue={[p.progress_percent]} max={100} step={5} onValueCommit={handleProgressChange} className="py-1" />
-                    ) : (
-                      <Progress value={p.progress_percent} className="h-2" />
-                    )}
+                    <Progress value={p.progress_percent} className="h-2" />
                   </div>
 
                   {p.budget > 0 && <div className="text-xs text-muted-foreground">Orçamento: <span className="font-medium text-foreground">{formatCurrency(p.budget)}</span></div>}
