@@ -62,6 +62,7 @@ export default function Obras() {
   const [search, setSearch] = useState('');
   const [selectedProject, setSelectedProject] = useState<any>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogStep, setDialogStep] = useState<'choose' | 'manual' | 'template'>('choose');
   const [viewMode, setViewMode] = useState<'cards' | 'gantt'>('cards');
   const [wbsModalOpen, setWbsModalOpen] = useState(false);
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
@@ -145,38 +146,85 @@ export default function Obras() {
           <Button variant="outline" className="gap-2" onClick={() => setWbsModalOpen(true)}>
             <TreePine className="h-4 w-4" /> Importar EAP
           </Button>
-          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+          <Dialog open={dialogOpen} onOpenChange={(o) => { setDialogOpen(o); if (!o) setDialogStep('choose'); }}>
             <DialogTrigger asChild>
               <Button className="gap-2"><Plus className="h-4 w-4" /> Nova Obra</Button>
             </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="sm:max-w-lg">
             <DialogHeader><DialogTitle>Nova Obra / Projeto</DialogTitle></DialogHeader>
-            <div className="space-y-4 pt-2">
-              <div><Label>Nome da obra</Label><Input placeholder="Ex: Residencial Aurora" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
-              <div><Label>Endereço</Label><Input placeholder="Av. Brasil, 1200" value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} /></div>
-              <div><Label>Cliente</Label><Input placeholder="Nome do cliente" value={form.client_name} onChange={e => setForm(f => ({ ...f, client_name: e.target.value }))} /></div>
-              <div>
-                <Label>Fase atual</Label>
-                <Select value={form.status} onValueChange={v => setForm(f => ({ ...f, status: v }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {pipelineOrder.map(k => (
-                      <SelectItem key={k} value={k}>{statusConfig[k].label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+
+            {dialogStep === 'choose' && (
+              <div className="grid grid-cols-2 gap-4 py-4">
+                <Card
+                  className="cursor-pointer hover:shadow-md hover:border-primary/50 transition-all"
+                  onClick={() => setDialogStep('template')}
+                >
+                  <CardContent className="flex flex-col items-center gap-3 p-6 text-center">
+                    <Layers className="h-10 w-10 text-primary" />
+                    <div>
+                      <p className="font-semibold text-sm">Usar Template</p>
+                      <p className="text-[11px] text-muted-foreground mt-1">Criar a partir de um modelo com EAP e times pré-definidos</p>
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card
+                  className="cursor-pointer hover:shadow-md hover:border-primary/50 transition-all"
+                  onClick={() => setDialogStep('manual')}
+                >
+                  <CardContent className="flex flex-col items-center gap-3 p-6 text-center">
+                    <ClipboardList className="h-10 w-10 text-muted-foreground" />
+                    <div>
+                      <p className="font-semibold text-sm">Definir Manualmente</p>
+                      <p className="text-[11px] text-muted-foreground mt-1">Criar obra vazia e configurar etapas e tarefas depois</p>
+                    </div>
+                  </CardContent>
+                </Card>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div><Label>Início previsto</Label><Input type="date" value={form.start_date} onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} /></div>
-                <div><Label>Término previsto</Label><Input type="date" value={form.end_date} onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))} /></div>
+            )}
+
+            {dialogStep === 'template' && (
+              <div className="space-y-2 py-2">
+                <Button variant="ghost" size="sm" className="text-xs mb-2" onClick={() => setDialogStep('choose')}>← Voltar</Button>
+                <p className="text-sm text-muted-foreground mb-3">Selecione um template para criar o projeto:</p>
+                <Button variant="outline" className="w-full justify-start gap-2 h-auto py-3" onClick={() => { setDialogOpen(false); setDialogStep('choose'); setTemplateModalOpen(true); }}>
+                  <Layers className="h-5 w-5 text-primary shrink-0" />
+                  <div className="text-left">
+                    <p className="font-medium text-sm">Abrir Templates de Projeto</p>
+                    <p className="text-[11px] text-muted-foreground">Escolha um template existente ou crie um novo</p>
+                  </div>
+                </Button>
               </div>
-              <div><Label>Orçamento (R$)</Label><Input type="number" placeholder="0" value={form.budget} onChange={e => setForm(f => ({ ...f, budget: e.target.value }))} /></div>
-              <div><Label>Descrição</Label><Textarea placeholder="Detalhes do projeto..." rows={3} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></div>
-              <Button className="w-full" onClick={handleCreate} disabled={createProject.isPending}>
-                {createProject.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Criar Obra
-              </Button>
-            </div>
+            )}
+
+            {dialogStep === 'manual' && (
+              <div className="space-y-4 pt-2">
+                <Button variant="ghost" size="sm" className="text-xs mb-2" onClick={() => setDialogStep('choose')}>← Voltar</Button>
+                <div><Label>Nome da obra</Label><Input placeholder="Ex: Residencial Aurora" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
+                <div><Label>Endereço</Label><Input placeholder="Av. Brasil, 1200" value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} /></div>
+                <div><Label>Cliente</Label><Input placeholder="Nome do cliente" value={form.client_name} onChange={e => setForm(f => ({ ...f, client_name: e.target.value }))} /></div>
+                <div>
+                  <Label>Fase atual</Label>
+                  <Select value={form.status} onValueChange={v => setForm(f => ({ ...f, status: v }))}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {pipelineOrder.map(k => (
+                        <SelectItem key={k} value={k}>{statusConfig[k].label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div><Label>Início previsto</Label><Input type="date" value={form.start_date} onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} /></div>
+                  <div><Label>Término previsto</Label><Input type="date" value={form.end_date} onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))} /></div>
+                </div>
+                <div><Label>Orçamento (R$)</Label><Input type="number" placeholder="0" value={form.budget} onChange={e => setForm(f => ({ ...f, budget: e.target.value }))} /></div>
+                <div><Label>Descrição</Label><Textarea placeholder="Detalhes do projeto..." rows={3} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></div>
+                <Button className="w-full" onClick={handleCreate} disabled={createProject.isPending}>
+                  {createProject.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Criar Obra
+                </Button>
+              </div>
+            )}
           </DialogContent>
         </Dialog>
         </div>
