@@ -226,6 +226,50 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
   const [saveDescription, setSaveDescription] = useState('');
   const [saving, setSaving] = useState(false);
 
+  // Dependency linking state
+  const [dependencies, setDependencies] = useState<WBSDependency[]>([]);
+  const [linkingMode, setLinkingMode] = useState(false);
+  const [linkingFrom, setLinkingFrom] = useState<string | null>(null);
+
+  // Collect all flat nodes for name lookups
+  const allFlatNodes = useMemo(() => {
+    if (!wbs) return [];
+    const result: { code: string; name: string }[] = [];
+    const flatten = (nodes: WBSNode[]) => {
+      for (const n of nodes) {
+        if (n._removed) continue;
+        result.push({ code: n.code, name: n.name });
+        if (n.children) flatten(n.children);
+      }
+    };
+    flatten(wbs);
+    return result;
+  }, [wbs]);
+
+  const handleLinkClick = (code: string) => {
+    if (!linkingFrom) {
+      // First click: set source (prerequisite)
+      setLinkingFrom(code);
+    } else {
+      // Second click: set target (dependent) and create link
+      if (code === linkingFrom) {
+        setLinkingFrom(null);
+        return;
+      }
+      // Prevent duplicates
+      const exists = dependencies.some(d => d.from === linkingFrom && d.to === code);
+      if (!exists) {
+        setDependencies(prev => [...prev, { from: linkingFrom!, to: code }]);
+        toast({ title: 'Dependência criada', description: `${linkingFrom} → ${code}` });
+      }
+      setLinkingFrom(null);
+    }
+  };
+
+  const handleRemoveDep = (from: string, to: string) => {
+    setDependencies(prev => prev.filter(d => !(d.from === from && d.to === to)));
+  };
+
   const handleFiles = useCallback(async (files: FileList | null) => {
     if (!files) return;
     const newImages: string[] = [];
