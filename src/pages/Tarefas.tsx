@@ -94,6 +94,7 @@ export default function Tarefas() {
   const [filterProject, setFilterProject] = useState<string>('all');
   const [filterPriority, setFilterPriority] = useState<string>('all');
   const [filterOwner, setFilterOwner] = useState<string>('all');
+  const [filterPhase, setFilterPhase] = useState<string>('all');
 
   const hasFilters = filterProject !== 'all' || filterPriority !== 'all' || filterOwner !== 'all';
   const clearFilters = () => { setFilterProject('all'); setFilterPriority('all'); setFilterOwner('all'); };
