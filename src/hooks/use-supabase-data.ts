@@ -947,3 +947,17 @@ export function useAllTaskStatusEvents() {
     },
   });
 }
+
+// ─── Task Dependencies ───
+export function useTaskDependencies() {
+  return useQuery({
+    queryKey: ['task-dependencies'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('task_dependencies')
+        .select('*');
+      if (error) throw error;
+      return data;
+    },
+  });
+}

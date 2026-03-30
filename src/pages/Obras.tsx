@@ -16,7 +16,7 @@ import {
   LayoutGrid, GanttChart as GanttIcon, TrendingUp, FileCheck, Landmark, ScrollText,
   HardHat, PauseCircle, CheckCircle2, ClipboardList, BarChart3, TreePine, Layers, RefreshCw
 } from 'lucide-react';
-import { useProjects, useCreateProject, useUpdateProject, useAllProjectPhases, useTasks, useProfiles, useSquadMembers } from '@/hooks/use-supabase-data';
+import { useProjects, useCreateProject, useUpdateProject, useAllProjectPhases, useTasks, useProfiles, useSquadMembers, useTaskDependencies } from '@/hooks/use-supabase-data';
 import ProjectBudgetManager from '@/components/obras/ProjectBudgetManager';
 import DeadlineCompatibility from '@/components/obras/DeadlineCompatibility';
 import GanttChart from '@/components/obras/GanttChart';
@@ -52,6 +52,7 @@ export default function Obras() {
   const { data: projects, isLoading } = useProjects();
   const { data: allPhases } = useAllProjectPhases();
   const { data: allTasks } = useTasks();
+  const { data: allDependencies } = useTaskDependencies();
   const { data: allProfiles } = useProfiles();
   const { data: allSquadMembers } = useSquadMembers();
   const createProject = useCreateProject();
@@ -273,7 +274,12 @@ export default function Obras() {
       ) : filtered.length === 0 ? (
         <Card><CardContent className="p-8 text-center text-muted-foreground">Nenhuma obra encontrada. Crie a primeira!</CardContent></Card>
       ) : viewMode === 'gantt' ? (
-        <GanttChart projects={filtered} phases={(allPhases as any[]) || []} />
+        <GanttChart
+          projects={filtered}
+          phases={(allPhases as any[]) || []}
+          tasks={(allTasks || []).map(t => ({ id: t.id, phase_id: t.phase_id, start_at: t.start_at, due_date: t.due_date }))}
+          dependencies={(allDependencies || []).map(d => ({ task_id: d.task_id, depends_on_task_id: d.depends_on_task_id }))}
+        />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map(p => {

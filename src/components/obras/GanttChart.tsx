@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import { differenceInDays, parseISO, format, addDays, startOfMonth, endOfMonth, eachMonthOfInterval } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -24,6 +24,11 @@ interface GanttProject {
   progress_percent: number;
   status: ProjectStatus;
   client_name?: string;
+}
+
+interface GanttDependency {
+  task_id: string;
+  depends_on_task_id: string;
 }
 
 const statusColors: Record<ProjectStatus, string> = {
@@ -57,13 +62,18 @@ const statusLabels: Record<ProjectStatus, string> = {
 interface GanttChartProps {
   projects: GanttProject[];
   phases?: GanttPhase[];
+  tasks?: { id: string; phase_id: string | null; start_at: string | null; due_date: string | null }[];
+  dependencies?: GanttDependency[];
 }
 
-export default function GanttChart({ projects, phases = [] }: GanttChartProps) {
+export default function GanttChart({ projects, phases = [], tasks = [], dependencies = [] }: GanttChartProps) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [arrowPaths, setArrowPaths] = useState<{ from: string; to: string; d: string }[]>([]);
+  const [svgSize, setSvgSize] = useState({ width: 0, height: 0 });
+
   const validProjects = projects.filter(p => p.start_date && p.end_date);
 
-  // Also include phase dates in timeline calculation
   const allDates = useMemo(() => {
     const projectDates = validProjects.flatMap(p => [parseISO(p.start_date), parseISO(p.end_date)]);
     const phaseDates = phases
@@ -77,34 +87,48 @@ export default function GanttChart({ projects, phases = [] }: GanttChartProps) {
       const now = new Date();
       const s = startOfMonth(now);
       const e = endOfMonth(addDays(now, 180));
-      return {
-        timelineStart: s,
-        timelineEnd: e,
-        totalDays: differenceInDays(e, s),
-        months: eachMonthOfInterval({ start: s, end: e }),
-      };
+      return { timelineStart: s, timelineEnd: e, totalDays: differenceInDays(e, s), months: eachMonthOfInterval({ start: s, end: e }) };
     }
-
     const minDate = new Date(Math.min(...allDates.map(d => d.getTime())));
     const maxDate = new Date(Math.max(...allDates.map(d => d.getTime())));
     const s = startOfMonth(addDays(minDate, -15));
     const e = endOfMonth(addDays(maxDate, 15));
-
-    return {
-      timelineStart: s,
-      timelineEnd: e,
-      totalDays: differenceInDays(e, s),
-      months: eachMonthOfInterval({ start: s, end: e }),
-    };
+    return { timelineStart: s, timelineEnd: e, totalDays: differenceInDays(e, s), months: eachMonthOfInterval({ start: s, end: e }) };
   }, [allDates]);
 
-  if (validProjects.length === 0) {
-    return (
-      <div className="rounded-lg border bg-card p-8 text-center text-muted-foreground">
-        Nenhuma obra com datas de início e término definidas para exibir no cronograma.
-      </div>
-    );
-  }
+  // Build phase-level dependencies from task dependencies
+  const phaseDeps = useMemo(() => {
+    if (!dependencies.length || !tasks.length) return [];
+    const taskPhaseMap = new Map<string, string>();
+    tasks.forEach(t => { if (t.phase_id) taskPhaseMap.set(t.id, t.phase_id); });
+
+    const seen = new Set<string>();
+    const result: { fromPhaseId: string; toPhaseId: string }[] = [];
+    for (const dep of dependencies) {
+      const fromPhase = taskPhaseMap.get(dep.depends_on_task_id);
+      const toPhase = taskPhaseMap.get(dep.task_id);
+      if (fromPhase && toPhase && fromPhase !== toPhase) {
+        const key = `${fromPhase}->${toPhase}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          result.push({ fromPhaseId: fromPhase, toPhaseId: toPhase });
+        }
+      }
+    }
+    // Also keep task-level deps within same project for phases that are visible
+    for (const dep of dependencies) {
+      const fromPhase = taskPhaseMap.get(dep.depends_on_task_id);
+      const toPhase = taskPhaseMap.get(dep.task_id);
+      if (fromPhase && toPhase) {
+        const key = `${fromPhase}->${toPhase}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          result.push({ fromPhaseId: fromPhase, toPhaseId: toPhase });
+        }
+      }
+    }
+    return result;
+  }, [dependencies, tasks]);
 
   const getBarStyle = (start: string, end: string) => {
     const startDate = parseISO(start);
@@ -131,9 +155,95 @@ export default function GanttChart({ projects, phases = [] }: GanttChartProps) {
     setExpanded(prev => ({ ...prev, [projectId]: !prev[projectId] }));
   };
 
+  // Calculate arrow paths after render
+  const calculateArrows = useCallback(() => {
+    if (!containerRef.current || phaseDeps.length === 0) {
+      setArrowPaths([]);
+      return;
+    }
+    const container = containerRef.current;
+    const containerRect = container.getBoundingClientRect();
+    setSvgSize({ width: containerRect.width, height: containerRect.height });
+
+    const paths: { from: string; to: string; d: string }[] = [];
+    for (const dep of phaseDeps) {
+      const fromBar = container.querySelector(`[data-phase-id="${dep.fromPhaseId}"]`) as HTMLElement | null;
+      const toBar = container.querySelector(`[data-phase-id="${dep.toPhaseId}"]`) as HTMLElement | null;
+      if (!fromBar || !toBar) continue;
+
+      const fromRect = fromBar.getBoundingClientRect();
+      const toRect = toBar.getBoundingClientRect();
+
+      // Arrow from right edge of source bar to left edge of target bar
+      const x1 = fromRect.right - containerRect.left;
+      const y1 = fromRect.top + fromRect.height / 2 - containerRect.top;
+      const x2 = toRect.left - containerRect.left;
+      const y2 = toRect.top + toRect.height / 2 - containerRect.top;
+
+      // Cubic bezier curve
+      const midX = (x1 + x2) / 2;
+      const d = `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`;
+      paths.push({ from: dep.fromPhaseId, to: dep.toPhaseId, d });
+    }
+    setArrowPaths(paths);
+  }, [phaseDeps]);
+
+  useEffect(() => {
+    // Recalculate after expansion changes
+    const timer = setTimeout(calculateArrows, 50);
+    return () => clearTimeout(timer);
+  }, [expanded, calculateArrows]);
+
+  if (validProjects.length === 0) {
+    return (
+      <div className="rounded-lg border bg-card p-8 text-center text-muted-foreground">
+        Nenhuma obra com datas de início e término definidas para exibir no cronograma.
+      </div>
+    );
+  }
+
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="rounded-lg border bg-card overflow-hidden">
+      <div ref={containerRef} className="rounded-lg border bg-card overflow-hidden relative">
+        {/* SVG overlay for dependency arrows */}
+        {arrowPaths.length > 0 && (
+          <svg
+            className="absolute inset-0 pointer-events-none z-20"
+            width={svgSize.width}
+            height={svgSize.height}
+            style={{ overflow: 'visible' }}
+          >
+            <defs>
+              <marker
+                id="gantt-arrowhead"
+                markerWidth="8"
+                markerHeight="6"
+                refX="8"
+                refY="3"
+                orient="auto"
+              >
+                <polygon
+                  points="0 0, 8 3, 0 6"
+                  className="fill-primary"
+                  opacity="0.7"
+                />
+              </marker>
+            </defs>
+            {arrowPaths.map((arrow, i) => (
+              <path
+                key={i}
+                d={arrow.d}
+                fill="none"
+                className="stroke-primary"
+                strokeWidth="1.5"
+                strokeDasharray="4 2"
+                opacity="0.6"
+                markerEnd="url(#gantt-arrowhead)"
+              />
+            ))}
+          </svg>
+        )}
+
         {/* Header */}
         <div className="flex border-b">
           <div className="w-52 shrink-0 border-r bg-muted/30 px-3 py-2 text-xs font-medium text-muted-foreground">
@@ -234,7 +344,11 @@ export default function GanttChart({ projects, phases = [] }: GanttChartProps) {
                       )}
                       <Tooltip>
                         <TooltipTrigger asChild>
-                          <div className="absolute top-1/2 -translate-y-1/2 h-4 rounded-sm cursor-default overflow-hidden" style={phaseBar}>
+                          <div
+                            data-phase-id={phase.id}
+                            className="absolute top-1/2 -translate-y-1/2 h-4 rounded-sm cursor-default overflow-hidden"
+                            style={phaseBar}
+                          >
                             <div className={`absolute inset-0 ${phaseColor} opacity-20 rounded-sm`} />
                             <div className={`absolute inset-y-0 left-0 ${phaseColor} rounded-sm transition-all`} style={{ width: `${phase.progress_percent}%` }} />
                             <span className="relative z-10 flex items-center h-full px-1 text-[9px] font-medium text-foreground truncate">
@@ -268,6 +382,12 @@ export default function GanttChart({ projects, phases = [] }: GanttChartProps) {
             <div className="h-3 w-px bg-destructive/50" />
             <span>Hoje</span>
           </div>
+          {phaseDeps.length > 0 && (
+            <div className="flex items-center gap-1">
+              <svg width="16" height="8"><line x1="0" y1="4" x2="14" y2="4" className="stroke-primary" strokeWidth="1.5" strokeDasharray="3 1.5" /><polygon points="12,1 16,4 12,7" className="fill-primary" opacity="0.7" /></svg>
+              <span>Dependência</span>
+            </div>
+          )}
         </div>
       </div>
     </TooltipProvider>
