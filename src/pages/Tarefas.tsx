@@ -83,6 +83,7 @@ export default function Tarefas() {
   const { data: projects = [] } = useProjects();
   const { data: profiles = [] } = useProfiles();
   const { data: allPhases = [] } = useAllProjectPhases();
+  const { data: taskDependencies = [] } = useTaskDependencies();
   const updateTask = useUpdateTask();
   const createTask = useCreateTask();
   const createStatusEvent = useCreateStatusEvent();
