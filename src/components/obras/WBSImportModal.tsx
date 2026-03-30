@@ -12,6 +12,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Upload, Loader2, Trash2, ChevronRight, ChevronDown, FileUp, TreePine, LayoutTemplate, Image, Save, BookmarkPlus, Link2, Link2Off, ArrowRight } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { wbsTemplates, type WBSNode } from '@/data/wbs-templates';
+import { Badge } from '@/components/ui/badge';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+
+// Dependency = { from: code (prerequisite), to: code (depends on) }
+interface WBSDependency {
+  from: string; // prerequisite code
+  to: string;   // dependent code
+}
 
 interface WBSImportModalProps {
   open: boolean;
