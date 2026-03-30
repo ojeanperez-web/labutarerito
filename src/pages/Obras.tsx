@@ -52,6 +52,7 @@ export default function Obras() {
   const { data: projects, isLoading } = useProjects();
   const { data: allPhases } = useAllProjectPhases();
   const { data: allTasks } = useTasks();
+  const { data: allDependencies } = useTaskDependencies();
   const { data: allProfiles } = useProfiles();
   const { data: allSquadMembers } = useSquadMembers();
   const createProject = useCreateProject();
