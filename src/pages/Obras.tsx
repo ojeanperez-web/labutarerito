@@ -274,7 +274,12 @@ export default function Obras() {
       ) : filtered.length === 0 ? (
         <Card><CardContent className="p-8 text-center text-muted-foreground">Nenhuma obra encontrada. Crie a primeira!</CardContent></Card>
       ) : viewMode === 'gantt' ? (
-        <GanttChart projects={filtered} phases={(allPhases as any[]) || []} />
+        <GanttChart
+          projects={filtered}
+          phases={(allPhases as any[]) || []}
+          tasks={(allTasks || []).map(t => ({ id: t.id, phase_id: t.phase_id, start_at: t.start_at, due_date: t.due_date }))}
+          dependencies={(allDependencies || []).map(d => ({ task_id: d.task_id, depends_on_task_id: d.depends_on_task_id }))}
+        />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map(p => {
