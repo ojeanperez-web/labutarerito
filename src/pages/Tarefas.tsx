@@ -104,6 +104,7 @@ export default function Tarefas() {
       if (filterProject !== 'all' && t.project_id !== filterProject) return false;
       if (filterPriority !== 'all' && t.priority !== filterPriority) return false;
       if (filterOwner !== 'all' && t.owner_id !== filterOwner) return false;
+      if (filterPhase !== 'all' && t.phase_id !== filterPhase) return false;
       return true;
     });
   }, [tasks, filterProject, filterPriority, filterOwner]);
