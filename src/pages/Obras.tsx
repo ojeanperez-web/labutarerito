@@ -61,7 +61,6 @@ export default function Obras() {
   const [search, setSearch] = useState('');
   const [selectedProject, setSelectedProject] = useState<any>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'cards' | 'gantt'>('cards');
   const [wbsModalOpen, setWbsModalOpen] = useState(false);
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
