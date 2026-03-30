@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
-  Plus, Building2, MapPin, Calendar, Users, Search, Filter, Loader2, Pencil,
+  Plus, Building2, MapPin, Calendar, Users, Search, Filter, Loader2,
   LayoutGrid, GanttChart as GanttIcon, TrendingUp, FileCheck, Landmark, ScrollText,
   HardHat, PauseCircle, CheckCircle2, ClipboardList, BarChart3, TreePine, Layers, RefreshCw
 } from 'lucide-react';
