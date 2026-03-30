@@ -173,36 +173,75 @@ export default function ProjectTemplateModal({ open, onOpenChange }: Props) {
               </DialogTitle>
             </DialogHeader>
             <div className="space-y-3 py-2">
+              {/* Built-in WBS templates */}
+              {wbsTemplates.length > 0 && (
+                <>
+                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Templates Pré-definidos</p>
+                  {wbsTemplates.map((wt) => {
+                    const builtInTemplate = {
+                      id: `builtin-${wt.id}`,
+                      label: wt.label,
+                      emoji: wt.emoji,
+                      description: wt.description,
+                      default_status: 'PLANNING',
+                      phases: wt.themes,
+                      squad_ids: [],
+                      _builtin: true,
+                    };
+                    return (
+                      <Card key={builtInTemplate.id} className="cursor-pointer hover:shadow-md transition-shadow">
+                        <CardContent className="flex items-center gap-3 p-4">
+                          <span className="text-2xl">{wt.emoji}</span>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium text-sm">{wt.label}</p>
+                            {wt.description && <p className="text-xs text-muted-foreground truncate">{wt.description}</p>}
+                            <div className="flex gap-1.5 mt-1">
+                              <Badge variant="outline" className="text-[10px]">Planejamento</Badge>
+                              <Badge variant="secondary" className="text-[10px]">{wt.themes.length} fases</Badge>
+                            </div>
+                          </div>
+                          <Button size="sm" variant="outline" className="gap-1 shrink-0" onClick={() => { setSelectedTemplate(builtInTemplate); resetUse(); setMode('use'); }}>
+                            <Copy className="h-3 w-3" /> Usar
+                          </Button>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </>
+              )}
+
+              {/* DB templates */}
               {isLoading ? (
                 <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
-              ) : templates.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-6">Nenhum template criado ainda.</p>
-              ) : (
-                templates.map((t: any) => (
-                  <Card key={t.id} className="cursor-pointer hover:shadow-md transition-shadow">
-                    <CardContent className="flex items-center gap-3 p-4">
-                      <span className="text-2xl">{t.emoji}</span>
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-sm">{t.label}</p>
-                        {t.description && <p className="text-xs text-muted-foreground truncate">{t.description}</p>}
-                        <div className="flex gap-1.5 mt-1">
-                          <Badge variant="outline" className="text-[10px]">{statusLabels[t.default_status] || t.default_status}</Badge>
-                          {t.phases?.length > 0 && <Badge variant="secondary" className="text-[10px]">{t.phases.length} fases</Badge>}
-                          {t.squad_ids?.length > 0 && <Badge variant="secondary" className="text-[10px]">{t.squad_ids.length} time{t.squad_ids.length > 1 ? 's' : ''}</Badge>}
+              ) : templates.length > 0 && (
+                <>
+                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mt-4">Templates Customizados</p>
+                  {templates.map((t: any) => (
+                    <Card key={t.id} className="cursor-pointer hover:shadow-md transition-shadow">
+                      <CardContent className="flex items-center gap-3 p-4">
+                        <span className="text-2xl">{t.emoji}</span>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-sm">{t.label}</p>
+                          {t.description && <p className="text-xs text-muted-foreground truncate">{t.description}</p>}
+                          <div className="flex gap-1.5 mt-1">
+                            <Badge variant="outline" className="text-[10px]">{statusLabels[t.default_status] || t.default_status}</Badge>
+                            {t.phases?.length > 0 && <Badge variant="secondary" className="text-[10px]">{t.phases.length} fases</Badge>}
+                            {t.squad_ids?.length > 0 && <Badge variant="secondary" className="text-[10px]">{t.squad_ids.length} time{t.squad_ids.length > 1 ? 's' : ''}</Badge>}
+                          </div>
                         </div>
-                      </div>
-                      <div className="flex gap-1 shrink-0">
-                        <Button size="sm" variant="outline" className="gap-1" onClick={() => { setSelectedTemplate(t); resetUse(); setMode('use'); }}>
-                          <Copy className="h-3 w-3" /> Usar
-                        </Button>
-                        <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                          onClick={(e) => { e.stopPropagation(); deleteTemplate.mutate(t.id); }}>
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))
+                        <div className="flex gap-1 shrink-0">
+                          <Button size="sm" variant="outline" className="gap-1" onClick={() => { setSelectedTemplate(t); resetUse(); setMode('use'); }}>
+                            <Copy className="h-3 w-3" /> Usar
+                          </Button>
+                          <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            onClick={(e) => { e.stopPropagation(); deleteTemplate.mutate(t.id); }}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </>
               )}
             </div>
             <DialogFooter>
