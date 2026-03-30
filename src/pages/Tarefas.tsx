@@ -288,7 +288,18 @@ export default function Tarefas() {
                           <Draggable key={task.id} draggableId={task.id} index={index}>
                             {(provided, snapshot) => (
                               <div ref={provided.innerRef} {...provided.draggableProps} {...provided.dragHandleProps}>
-                                <TaskCard task={task} profiles={profiles} projects={projects} isDragging={snapshot.isDragging} onClick={() => openTask(task)} />
+                                <TaskCard
+                                  task={task}
+                                  profiles={profiles}
+                                  projects={projects}
+                                  isDragging={snapshot.isDragging}
+                                  onClick={() => openTask(task)}
+                                  blockedByDeps={task.status === 'BLOCKED' && taskDependencies.some((d: any) => {
+                                    if (d.task_id !== task.id) return false;
+                                    const depTask = tasks.find((t: any) => t.id === d.depends_on_task_id);
+                                    return depTask && depTask.status !== 'DONE';
+                                  })}
+                                />
                               </div>
                             )}
                           </Draggable>
