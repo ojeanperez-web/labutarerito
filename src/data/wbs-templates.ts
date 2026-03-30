@@ -477,7 +477,7 @@ export const wbsTemplates: WBSTemplate[] = [
   },
   {
     id: 'incorporacao-imobiliaria',
-    label: 'Incorporação Imobiliária',
+    label: 'Labutare 1',
     emoji: '🏗️',
     description: 'Ciclo completo de incorporação: documentação, regularização, projetos legais/básicos/executivos/as-built e documentação final',
     themes: [
