@@ -239,6 +239,15 @@ export default function Tarefas() {
             })}
           </SelectContent>
         </Select>
+        <Select value={filterPhase} onValueChange={setFilterPhase}>
+          <SelectTrigger className="h-8 w-[150px] text-xs"><SelectValue placeholder="Etapa" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todas etapas</SelectItem>
+            {(allPhases as any[]).map((ph: any) => (
+              <SelectItem key={ph.id} value={ph.id}>{ph.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         {hasFilters && (
           <Button variant="ghost" size="sm" onClick={clearFilters} className="h-8 px-2 text-xs gap-1 text-muted-foreground">
             <X className="h-3 w-3" /> Limpar
