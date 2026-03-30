@@ -36,19 +36,25 @@ const priorityColors: Record<string, string> = {
   low: 'text-priority-low', medium: 'text-priority-medium', high: 'text-priority-high', critical: 'text-priority-critical',
 };
 
-function TaskCard({ task, profiles, projects, isDragging, onClick }: {
-  task: any; profiles: any[]; projects: any[]; isDragging?: boolean; onClick?: () => void;
+function TaskCard({ task, profiles, projects, isDragging, onClick, blockedByDeps }: {
+  task: any; profiles: any[]; projects: any[]; isDragging?: boolean; onClick?: () => void; blockedByDeps?: boolean;
 }) {
   const owner = profiles.find(p => p.id === task.owner_id);
   const project = projects.find(p => p.id === task.project_id);
 
   return (
-    <Card onClick={onClick} className={`cursor-grab active:cursor-grabbing transition-shadow border border-border/60 ${isDragging ? 'shadow-lg ring-2 ring-primary/20 rotate-1' : 'hover:shadow-md'}`}>
+    <Card onClick={onClick} className={`cursor-grab active:cursor-grabbing transition-shadow border border-border/60 ${isDragging ? 'shadow-lg ring-2 ring-primary/20 rotate-1' : 'hover:shadow-md'} ${blockedByDeps ? 'border-destructive/40' : ''}`}>
       <CardContent className="p-3 space-y-2">
         {project && (
           <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-wide">{project.name}</p>
         )}
         <p className="text-sm font-medium leading-snug">{task.title}</p>
+        {blockedByDeps && (
+          <div className="flex items-center gap-1 text-[10px] text-destructive font-medium">
+            <Link2 className="h-3 w-3" />
+            Aguardando pré-requisitos
+          </div>
+        )}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <span className={`text-xs font-semibold ${priorityColors[task.priority]}`}>
