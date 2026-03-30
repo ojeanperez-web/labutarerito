@@ -36,20 +36,48 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
-function TreeNode({ node, depth = 0, onRemove }: { node: WBSNode; depth?: number; onRemove: (code: string) => void }) {
+function TreeNode({ 
+  node, depth = 0, onRemove, 
+  linkingMode, linkingFrom, onLinkClick, dependencies, onRemoveDep,
+  allNodes
+}: { 
+  node: WBSNode; depth?: number; onRemove: (code: string) => void;
+  linkingMode?: boolean;
+  linkingFrom?: string | null;
+  onLinkClick?: (code: string) => void;
+  dependencies?: WBSDependency[];
+  onRemoveDep?: (from: string, to: string) => void;
+  allNodes?: { code: string; name: string }[];
+}) {
   const [expanded, setExpanded] = useState(true);
   const hasChildren = node.children && node.children.filter(c => !c._removed).length > 0;
 
   if (node._removed) return null;
 
+  const isLinkSource = linkingFrom === node.code;
+  const canBeTarget = linkingMode && linkingFrom && linkingFrom !== node.code;
+  
+  // Dependencies where this node is involved
+  const depsFrom = (dependencies || []).filter(d => d.from === node.code);
+  const depsTo = (dependencies || []).filter(d => d.to === node.code);
+
+  const getNodeName = (code: string) => {
+    const n = (allNodes || []).find(x => x.code === code);
+    return n ? `${n.code} - ${n.name}` : code;
+  };
+
   return (
     <div>
       <div
-        className="flex items-center gap-1.5 py-1 px-1 rounded hover:bg-muted/50 group"
+        className={`flex items-center gap-1.5 py-1 px-1 rounded group transition-colors ${
+          isLinkSource ? 'bg-primary/10 ring-1 ring-primary/30' : 
+          canBeTarget ? 'hover:bg-blue-50 dark:hover:bg-blue-950/30 cursor-pointer' : 'hover:bg-muted/50'
+        }`}
         style={{ paddingLeft: `${depth * 20 + 4}px` }}
+        onClick={canBeTarget ? () => onLinkClick?.(node.code) : undefined}
       >
         {hasChildren ? (
-          <button onClick={() => setExpanded(!expanded)} className="shrink-0 text-muted-foreground hover:text-foreground">
+          <button onClick={(e) => { e.stopPropagation(); setExpanded(!expanded); }} className="shrink-0 text-muted-foreground hover:text-foreground">
             {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
           </button>
         ) : (
@@ -57,15 +85,79 @@ function TreeNode({ node, depth = 0, onRemove }: { node: WBSNode; depth?: number
         )}
         <span className="text-xs font-mono text-muted-foreground shrink-0">{node.code}</span>
         <span className="text-sm flex-1 truncate">{node.name}</span>
-        <button
-          onClick={() => onRemove(node.code)}
-          className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </button>
+        
+        {/* Dependency badges */}
+        {depsTo.length > 0 && (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Badge variant="outline" className="text-[9px] h-4 gap-0.5 shrink-0 cursor-help">
+                  <ArrowRight className="h-2.5 w-2.5" /> {depsTo.length} pré
+                </Badge>
+              </TooltipTrigger>
+              <TooltipContent side="left" className="max-w-[250px]">
+                <p className="text-xs font-medium mb-1">Pré-requisitos:</p>
+                {depsTo.map(d => (
+                  <div key={d.from} className="flex items-center gap-1 text-xs">
+                    <span className="truncate">{getNodeName(d.from)}</span>
+                    <button onClick={(e) => { e.stopPropagation(); onRemoveDep?.(d.from, d.to); }} className="text-destructive hover:text-destructive/80 shrink-0">
+                      <Link2Off className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
+        {depsFrom.length > 0 && (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Badge variant="secondary" className="text-[9px] h-4 gap-0.5 shrink-0 cursor-help">
+                  {depsFrom.length} pós
+                </Badge>
+              </TooltipTrigger>
+              <TooltipContent side="left" className="max-w-[250px]">
+                <p className="text-xs font-medium mb-1">Dependentes:</p>
+                {depsFrom.map(d => (
+                  <div key={d.to} className="flex items-center gap-1 text-xs">
+                    <span className="truncate">{getNodeName(d.to)}</span>
+                    <button onClick={(e) => { e.stopPropagation(); onRemoveDep?.(d.from, d.to); }} className="text-destructive hover:text-destructive/80 shrink-0">
+                      <Link2Off className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
+
+        {/* Link button (only in linking mode as source selector) */}
+        {linkingMode && !linkingFrom && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onLinkClick?.(node.code); }}
+            className="opacity-0 group-hover:opacity-100 text-blue-500 hover:text-blue-600 transition-opacity shrink-0"
+            title="Definir como pré-requisito"
+          >
+            <Link2 className="h-3.5 w-3.5" />
+          </button>
+        )}
+
+        {!linkingMode && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onRemove(node.code); }}
+            className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity shrink-0"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
       {expanded && hasChildren && node.children!.map(child => (
-        <TreeNode key={child.code} node={child} depth={depth + 1} onRemove={onRemove} />
+        <TreeNode 
+          key={child.code} node={child} depth={depth + 1} onRemove={onRemove}
+          linkingMode={linkingMode} linkingFrom={linkingFrom} onLinkClick={onLinkClick}
+          dependencies={dependencies} onRemoveDep={onRemoveDep} allNodes={allNodes}
+        />
       ))}
     </div>
   );
