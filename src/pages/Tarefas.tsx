@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { LayoutGrid, List, GanttChart, Plus, Filter, X, AlertTriangle, Loader2 } from 'lucide-react';
+import { LayoutGrid, List, GanttChart, Plus, Filter, X, AlertTriangle, Loader2, Link2 } from 'lucide-react';
 import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-pangea/dnd';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
