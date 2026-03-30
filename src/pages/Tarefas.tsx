@@ -96,8 +96,8 @@ export default function Tarefas() {
   const [filterOwner, setFilterOwner] = useState<string>('all');
   const [filterPhase, setFilterPhase] = useState<string>('all');
 
-  const hasFilters = filterProject !== 'all' || filterPriority !== 'all' || filterOwner !== 'all';
-  const clearFilters = () => { setFilterProject('all'); setFilterPriority('all'); setFilterOwner('all'); };
+  const hasFilters = filterProject !== 'all' || filterPriority !== 'all' || filterOwner !== 'all' || filterPhase !== 'all';
+  const clearFilters = () => { setFilterProject('all'); setFilterPriority('all'); setFilterOwner('all'); setFilterPhase('all'); };
 
   const filteredTasks = useMemo(() => {
     return tasks.filter((t: any) => {
