@@ -8,7 +8,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { useTasks, useUpdateTask, useCreateTask, useCreateStatusEvent, useProjects, useProfiles, useAllProjectPhases } from '@/hooks/use-supabase-data';
+import { useTasks, useUpdateTask, useCreateTask, useCreateStatusEvent, useProjects, useProfiles, useAllProjectPhases, useTaskDependencies } from '@/hooks/use-supabase-data';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRito } from '@/contexts/RitoContext';
 import { toast } from '@/hooks/use-toast';
