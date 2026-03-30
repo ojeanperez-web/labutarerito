@@ -686,18 +686,46 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
           {/* Preview & Import */}
           {wbs && (
             <>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <p className="text-sm text-muted-foreground">
-                  {countNodes(wbs)} itens encontrados. Remova os que não deseja importar.
+                  {countNodes(wbs)} itens · {dependencies.length} dependência{dependencies.length !== 1 ? 's' : ''}
                 </p>
-                <Button variant="outline" size="sm" onClick={() => { setWbs(null); setImages([]); setShowSaveForm(false); }}>
-                  Recomeçar
-                </Button>
+                <div className="flex gap-1.5">
+                  <Button
+                    variant={linkingMode ? 'default' : 'outline'}
+                    size="sm"
+                    className="gap-1.5 text-xs"
+                    onClick={() => { setLinkingMode(!linkingMode); setLinkingFrom(null); }}
+                  >
+                    <Link2 className="h-3.5 w-3.5" />
+                    {linkingMode ? (linkingFrom ? 'Clique no dependente...' : 'Clique no pré-requisito...') : 'Vincular'}
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => { setWbs(null); setImages([]); setShowSaveForm(false); setDependencies([]); setLinkingMode(false); setLinkingFrom(null); }}>
+                    Recomeçar
+                  </Button>
+                </div>
               </div>
+
+              {linkingMode && (
+                <div className="text-xs bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 rounded-md px-3 py-2">
+                  {!linkingFrom 
+                    ? '1️⃣ Clique no item que é pré-requisito (deve ser feito primeiro)' 
+                    : `2️⃣ Agora clique no item que depende de "${linkingFrom}"`}
+                  {linkingFrom && (
+                    <Button variant="ghost" size="sm" className="ml-2 h-5 text-xs px-1" onClick={() => setLinkingFrom(null)}>Cancelar</Button>
+                  )}
+                </div>
+              )}
 
               <ScrollArea className="flex-1 border rounded-lg p-2 min-h-[200px] max-h-[400px]">
                 {wbs.map(theme => (
-                  <TreeNode key={theme.code} node={theme} onRemove={handleRemoveNode} />
+                  <TreeNode 
+                    key={theme.code} node={theme} onRemove={handleRemoveNode}
+                    linkingMode={linkingMode} linkingFrom={linkingFrom} 
+                    onLinkClick={handleLinkClick}
+                    dependencies={dependencies} onRemoveDep={handleRemoveDep}
+                    allNodes={allFlatNodes}
+                  />
                 ))}
               </ScrollArea>
 
