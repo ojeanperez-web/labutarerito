@@ -36,6 +36,7 @@ export default function UserManagement() {
   const [search, setSearch] = useState('');
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ userId: string; name: string } | null>(null);
+  const [editTarget, setEditTarget] = useState<{ userId: string; name: string; email: string } | null>(null);
   const [newUser, setNewUser] = useState({ name: '', email: '', password: '', role: 'COLLABORATOR' as AppRole });
 
   const { data: profiles = [], isLoading: loadingProfiles } = useQuery({
