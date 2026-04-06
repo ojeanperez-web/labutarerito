@@ -109,40 +109,114 @@ export default function ProjectTemplateModal({ open, onOpenChange }: Props) {
         squad_id: useForm.importSquads && selectedTemplate.squad_ids?.length > 0 ? selectedTemplate.squad_ids[0] : null,
       });
 
-      // 2. Import EAP phases + tasks
+      // 2. Import EAP phases + tasks + checklists following hierarchy
       if (useForm.importEAP && selectedTemplate.phases?.length > 0) {
-        const phases = selectedTemplate.phases as any[];
-        for (let i = 0; i < phases.length; i++) {
-          const phase = phases[i];
-          await createPhase.mutateAsync({
-            project_id: project.id,
-            name: `${phase.code} ${phase.name}`,
-            sort_order: i,
-          });
-          // Create tasks for children
-          if (phase.children) {
-            for (const child of phase.children) {
-              await createTask.mutateAsync({
-                title: `${child.code} ${child.name}`,
+        const phases = selectedTemplate.phases as WBSNode[];
+        
+        // Helper to get dot level
+        const getDotLevel = (code: string) => code.split('.').length - 1;
+        
+        // Flatten all nodes recursively
+        const flatNodes: { code: string; name: string; level: number }[] = [];
+        const flatten = (nodes: WBSNode[]) => {
+          for (const n of nodes) {
+            flatNodes.push({ code: n.code, name: n.name, level: getDotLevel(n.code) });
+            if (n.children) flatten(n.children);
+          }
+        };
+        flatten(phases);
+
+        // Check which level-0 nodes have children
+        const level0HasChildren = new Set<string>();
+        for (const n of flatNodes) {
+          if (n.level >= 1) {
+            level0HasChildren.add(n.code.split('.')[0]);
+          }
+        }
+
+        const phaseMap = new Map<string, string>(); // code -> phase_id
+        const taskMap = new Map<string, string>();   // code -> task_id
+        const checklistMap = new Map<string, string>(); // code -> checklist_item_id
+
+        for (const node of flatNodes) {
+          if (node.level === 0) {
+            // Integer = Phase
+            const phase = await createPhase.mutateAsync({
+              project_id: project.id,
+              name: `${node.code} ${node.name}`,
+              sort_order: phaseMap.size,
+            });
+            phaseMap.set(node.code, phase.id);
+
+            // Phase without children → create single task
+            if (!level0HasChildren.has(node.code)) {
+              const newTask = await createTask.mutateAsync({
+                title: `${node.code} ${node.name}`,
                 project_id: project.id,
+                phase_id: phase.id,
                 status: 'BACKLOG',
                 priority: 'medium',
                 due_date: endDate,
               });
-              // Sub-children
-              if (child.children) {
-                for (const sub of child.children) {
-                  await createTask.mutateAsync({
-                    title: `${sub.code} ${sub.name}`,
-                    project_id: project.id,
-                    status: 'BACKLOG',
-                    priority: 'medium',
-                    due_date: endDate,
-                  });
-                }
+              taskMap.set(node.code, newTask.id);
+            }
+          } else if (node.level === 1) {
+            // X.Y = Task linked to phase
+            const parentPhaseCode = node.code.split('.')[0];
+            const phaseId = phaseMap.get(parentPhaseCode);
+
+            const newTask = await createTask.mutateAsync({
+              title: `${node.code} ${node.name}`,
+              project_id: project.id,
+              phase_id: phaseId || null,
+              status: 'BACKLOG',
+              priority: 'medium',
+              due_date: endDate,
+            });
+            taskMap.set(node.code, newTask.id);
+          } else {
+            // X.Y.Z+ = Checklist item on level-2 parent task
+            const parts = node.code.split('.');
+            const parentTaskCode = `${parts[0]}.${parts[1]}`;
+            const parentTaskId = taskMap.get(parentTaskCode);
+            const parentCheckCode = parts.slice(0, -1).join('.');
+
+            if (parentTaskId) {
+              const parentCheckId = parts.length > 3 ? checklistMap.get(parentCheckCode) || null : null;
+              
+              const { data: checkItem } = await supabase.from('task_checklist_items').insert({
+                task_id: parentTaskId,
+                text: `${node.code} ${node.name}`,
+                is_done: false,
+                parent_id: parentCheckId,
+                sort_order: checklistMap.size,
+                wbs_code: node.code,
+              } as any).select().single();
+              
+              if (checkItem) {
+                checklistMap.set(node.code, checkItem.id);
               }
             }
           }
+        }
+
+        // Create dependencies
+        // Check if this template has built-in dependencies
+        const builtinWbs = wbsTemplates.find(w => selectedTemplate.id === `builtin-${w.id}`);
+        const deps = builtinWbs?.id === 'labutare-2' ? labutare2Dependencies : [];
+        for (const dep of deps) {
+          const fromTaskId = taskMap.get(dep.from);
+          const toTaskId = taskMap.get(dep.to);
+          if (fromTaskId && toTaskId) {
+            try {
+              await supabase.from('task_dependencies').insert({
+                task_id: toTaskId,
+                depends_on_task_id: fromTaskId,
+              });
+            } catch {}
+          }
+        }
+      }
         }
       }
 
