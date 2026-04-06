@@ -305,6 +305,10 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
     const template = wbsTemplates.find(t => t.id === templateId);
     if (!template) return;
     setWbs(deepClone(template.themes));
+    // Auto-load dependencies for Labutare 2
+    if (templateId === 'labutare-2' && labutare2Dependencies) {
+      setDependencies(labutare2Dependencies.map(d => ({ from: d.from, to: d.to })));
+    }
     toast({ title: `Template "${template.label}" carregado com ${countNodes(template.themes)} itens.` });
   };
 
