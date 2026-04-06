@@ -134,6 +134,12 @@ export default function Configuracoes() {
           <TabsContent value="equipes" className="mt-4">
             <TeamManagement />
           </TabsContent>
+          {isDirector && (
+            <TabsContent value="usuarios" className="mt-4">
+              <UserManagement />
+            </TabsContent>
+          )}
+          </TabsContent>
         </Tabs>
       ) : (
         <div className="space-y-6">{settingsContent}</div>
