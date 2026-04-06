@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { useAuth } from '@/contexts/AuthContext';
 import TeamManagement from '@/components/settings/TeamManagement';
+import UserManagement from '@/components/settings/UserManagement';
 
 export default function Configuracoes() {
   const { role } = useAuth();
