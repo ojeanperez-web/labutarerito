@@ -118,6 +118,22 @@ export default function UserManagement() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const updateProfileMutation = useMutation({
+    mutationFn: async ({ userId, name, email }: { userId: string; name: string; email: string }) => {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ name, email })
+        .eq('user_id', userId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['all-profiles'] });
+      setEditTarget(null);
+      toast.success('Perfil atualizado');
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
