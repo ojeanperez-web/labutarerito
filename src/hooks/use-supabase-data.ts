@@ -151,7 +151,8 @@ export function useChecklistItems(taskId: string | undefined) {
         .from('task_checklist_items')
         .select('*')
         .eq('task_id', taskId!)
-        .order('created_at');
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: true });
       if (error) throw error;
       return data;
     },
