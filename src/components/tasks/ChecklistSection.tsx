@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Plus, Trash2, User, CalendarDays } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { Plus, Trash2, User, CalendarDays, ChevronRight, ChevronDown } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -24,38 +24,87 @@ interface Props {
   addCheckItem: () => void;
 }
 
-export function ChecklistSection({
-  task, checklist, profiles, checklistDone, checklistTotal, checklistPct,
-  toggleCheck, removeCheckItem, updateCheckItemText, upsertCheckItem,
-  newCheckItem, setNewCheckItem, addCheckItem,
-}: Props) {
-  const { data: squadMembers = [] } = useSquadMembers();
+// Build tree from flat checklist items
+function buildChecklistTree(items: any[]): any[] {
+  const map = new Map<string, any>();
+  const roots: any[] = [];
 
-  // Get members of squads linked to this task
-  const taskSquadIds = task.squad_id ? [task.squad_id] : [];
-  const relevantMemberUserIds = squadMembers
-    .filter((sm: any) => taskSquadIds.includes(sm.squad_id))
-    .map((sm: any) => sm.user_id);
-  const availableProfiles = profiles.filter((p: any) => relevantMemberUserIds.includes(p.user_id));
-  // If no squad filter, show all profiles
-  const assignableProfiles = availableProfiles.length > 0 ? availableProfiles : profiles;
+  // First pass: create entries
+  for (const item of items) {
+    map.set(item.id, { ...item, _children: [] });
+  }
 
-  const handleAssign = (item: any, profileId: string | null) => {
+  // Second pass: link parents
+  for (const item of items) {
+    const node = map.get(item.id)!;
+    if (item.parent_id && map.has(item.parent_id)) {
+      map.get(item.parent_id)!._children.push(node);
+    } else {
+      roots.push(node);
+    }
+  }
+
+  return roots;
+}
+
+// Count done/total recursively
+function countRecursive(nodes: any[]): { done: number; total: number } {
+  let done = 0, total = 0;
+  for (const n of nodes) {
+    if (n._children && n._children.length > 0) {
+      const sub = countRecursive(n._children);
+      done += sub.done;
+      total += sub.total;
+    } else {
+      total++;
+      if (n.is_done) done++;
+    }
+  }
+  return { done, total };
+}
+
+function ChecklistItem({
+  item, depth, profiles, assignableProfiles, task, upsertCheckItem, toggleCheck, removeCheckItem, updateCheckItemText,
+}: {
+  item: any;
+  depth: number;
+  profiles: any[];
+  assignableProfiles: any[];
+  task: any;
+  upsertCheckItem: any;
+  toggleCheck: (item: any) => void;
+  removeCheckItem: (item: any) => void;
+  updateCheckItemText: (item: any, text: string) => void;
+}) {
+  const [expanded, setExpanded] = useState(true);
+  const hasChildren = item._children && item._children.length > 0;
+
+  const childStats = useMemo(() => {
+    if (!hasChildren) return null;
+    return countRecursive(item._children);
+  }, [item._children, hasChildren]);
+
+  const assignedProfile = profiles.find((p: any) => p.id === item.assigned_to);
+  const dueDate = item.due_date;
+  const isOverdue = dueDate && new Date(dueDate) < new Date() && !item.is_done;
+
+  const getInitials = (name: string) =>
+    name?.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase() || '?';
+
+  const handleAssign = (profileId: string | null) => {
     upsertCheckItem.mutate({
       id: item.id,
       task_id: task.id,
       text: item.text,
       is_done: item.is_done,
       assigned_to: profileId,
-      due_date: (item as any).due_date || null,
+      due_date: item.due_date || null,
     });
-
-    // Create notification for assigned user
     if (profileId) {
-      const assignedProfile = profiles.find((p: any) => p.id === profileId);
-      if (assignedProfile) {
+      const ap = profiles.find((p: any) => p.id === profileId);
+      if (ap) {
         supabase.from('notifications').insert({
-          user_id: assignedProfile.user_id,
+          user_id: ap.user_id,
           type: 'checklist_assigned',
           title: 'Item de checklist atribuído',
           body: `Você foi atribuído ao item "${item.text}" na tarefa "${task.title}"`,
@@ -65,19 +114,153 @@ export function ChecklistSection({
     }
   };
 
-  const handleDueDate = (item: any, date: string | null) => {
+  const handleDueDate = (date: string | null) => {
     upsertCheckItem.mutate({
       id: item.id,
       task_id: task.id,
       text: item.text,
       is_done: item.is_done,
-      assigned_to: (item as any).assigned_to || null,
+      assigned_to: item.assigned_to || null,
       due_date: date,
     });
   };
 
-  const getInitials = (name: string) =>
-    name?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || '?';
+  return (
+    <div>
+      <div
+        className="flex items-start gap-2 p-2 rounded-md hover:bg-muted/50 group"
+        style={{ paddingLeft: `${depth * 20 + 8}px` }}
+      >
+        {hasChildren ? (
+          <button
+            onClick={() => setExpanded(!expanded)}
+            className="shrink-0 mt-0.5 text-muted-foreground hover:text-foreground"
+          >
+            {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+          </button>
+        ) : (
+          <Checkbox checked={item.is_done ?? false} onCheckedChange={() => toggleCheck(item)} className="mt-0.5" />
+        )}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={item.text}
+              onChange={e => updateCheckItemText(item, e.target.value)}
+              className={`text-sm w-full bg-transparent outline-none border-b border-transparent focus:border-primary/30 transition-colors ${item.is_done ? 'line-through text-muted-foreground' : ''} ${hasChildren ? 'font-medium' : ''}`}
+            />
+            {hasChildren && childStats && (
+              <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                {childStats.done}/{childStats.total}
+              </span>
+            )}
+          </div>
+          {!hasChildren && (
+            <div className="flex items-center gap-2 mt-1">
+              {/* Assignee */}
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors">
+                    {assignedProfile ? (
+                      <>
+                        <span className="h-4 w-4 rounded-full bg-primary/10 flex items-center justify-center text-[8px] font-semibold text-primary">
+                          {getInitials(assignedProfile.name)}
+                        </span>
+                        <span>{assignedProfile.name.split(' ')[0]}</span>
+                      </>
+                    ) : (
+                      <>
+                        <User className="h-3 w-3" />
+                        <span>Atribuir</span>
+                      </>
+                    )}
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent className="w-48 p-1" align="start">
+                  <div className="space-y-0.5">
+                    {assignedProfile && (
+                      <button
+                        onClick={() => handleAssign(null)}
+                        className="w-full text-left text-xs px-2 py-1.5 rounded hover:bg-muted text-destructive"
+                      >
+                        Remover atribuição
+                      </button>
+                    )}
+                    {assignableProfiles.map((p: any) => (
+                      <button
+                        key={p.id}
+                        onClick={() => handleAssign(p.id)}
+                        className={`w-full text-left text-xs px-2 py-1.5 rounded hover:bg-muted flex items-center gap-2 ${p.id === item.assigned_to ? 'bg-primary/10' : ''}`}
+                      >
+                        <span className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center text-[9px] font-semibold text-primary shrink-0">
+                          {getInitials(p.name)}
+                        </span>
+                        {p.name}
+                      </button>
+                    ))}
+                  </div>
+                </PopoverContent>
+              </Popover>
+
+              {/* Due date */}
+              <div className="flex items-center gap-1">
+                <input
+                  type="date"
+                  value={dueDate || ''}
+                  onChange={e => handleDueDate(e.target.value || null)}
+                  className={`text-[10px] bg-transparent outline-none border-none w-[90px] cursor-pointer ${isOverdue ? 'text-destructive font-medium' : 'text-muted-foreground'}`}
+                />
+                {!dueDate && (
+                  <CalendarDays className="h-3 w-3 text-muted-foreground pointer-events-none -ml-5" />
+                )}
+              </div>
+            </div>
+          )}
+          {hasChildren && childStats && childStats.total > 0 && (
+            <Progress value={(childStats.done / childStats.total) * 100} className="h-1 mt-1" />
+          )}
+        </div>
+        <button
+          onClick={() => removeCheckItem(item)}
+          className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive mt-0.5"
+        >
+          <Trash2 className="h-3 w-3" />
+        </button>
+      </div>
+      {expanded && hasChildren && item._children.map((child: any) => (
+        <ChecklistItem
+          key={child.id}
+          item={child}
+          depth={depth + 1}
+          profiles={profiles}
+          assignableProfiles={assignableProfiles}
+          task={task}
+          upsertCheckItem={upsertCheckItem}
+          toggleCheck={toggleCheck}
+          removeCheckItem={removeCheckItem}
+          updateCheckItemText={updateCheckItemText}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function ChecklistSection({
+  task, checklist, profiles, checklistDone, checklistTotal, checklistPct,
+  toggleCheck, removeCheckItem, updateCheckItemText, upsertCheckItem,
+  newCheckItem, setNewCheckItem, addCheckItem,
+}: Props) {
+  const { data: squadMembers = [] } = useSquadMembers();
+
+  const taskSquadIds = task.squad_id ? [task.squad_id] : [];
+  const relevantMemberUserIds = squadMembers
+    .filter((sm: any) => taskSquadIds.includes(sm.squad_id))
+    .map((sm: any) => sm.user_id);
+  const availableProfiles = profiles.filter((p: any) => relevantMemberUserIds.includes(p.user_id));
+  const assignableProfiles = availableProfiles.length > 0 ? availableProfiles : profiles;
+
+  // Build tree structure from flat checklist
+  const tree = useMemo(() => buildChecklistTree(checklist), [checklist]);
 
   return (
     <div className="space-y-3">
@@ -91,90 +274,20 @@ export function ChecklistSection({
         </div>
       )}
       <div className="space-y-1">
-        {checklist.map(item => {
-          const assignedProfile = profiles.find((p: any) => p.id === (item as any).assigned_to);
-          const dueDate = (item as any).due_date;
-          const isOverdue = dueDate && new Date(dueDate) < new Date() && !item.is_done;
-
-          return (
-            <div key={item.id} className="flex items-start gap-2 p-2 rounded-md hover:bg-muted/50 group">
-              <Checkbox checked={item.is_done ?? false} onCheckedChange={() => toggleCheck(item)} className="mt-0.5" />
-              <div className="flex-1 min-w-0">
-                <input
-                  type="text"
-                  value={item.text}
-                  onChange={e => updateCheckItemText(item, e.target.value)}
-                  className={`text-sm w-full bg-transparent outline-none border-b border-transparent focus:border-primary/30 transition-colors ${item.is_done ? 'line-through text-muted-foreground' : ''}`}
-                />
-                <div className="flex items-center gap-2 mt-1">
-                  {/* Assignee */}
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <button className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors">
-                        {assignedProfile ? (
-                          <>
-                            <span className="h-4 w-4 rounded-full bg-primary/10 flex items-center justify-center text-[8px] font-semibold text-primary">
-                              {getInitials(assignedProfile.name)}
-                            </span>
-                            <span>{assignedProfile.name.split(' ')[0]}</span>
-                          </>
-                        ) : (
-                          <>
-                            <User className="h-3 w-3" />
-                            <span>Atribuir</span>
-                          </>
-                        )}
-                      </button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-48 p-1" align="start">
-                      <div className="space-y-0.5">
-                        {assignedProfile && (
-                          <button
-                            onClick={() => handleAssign(item, null)}
-                            className="w-full text-left text-xs px-2 py-1.5 rounded hover:bg-muted text-destructive"
-                          >
-                            Remover atribuição
-                          </button>
-                        )}
-                        {assignableProfiles.map((p: any) => (
-                          <button
-                            key={p.id}
-                            onClick={() => handleAssign(item, p.id)}
-                            className={`w-full text-left text-xs px-2 py-1.5 rounded hover:bg-muted flex items-center gap-2 ${p.id === (item as any).assigned_to ? 'bg-primary/10' : ''}`}
-                          >
-                            <span className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center text-[9px] font-semibold text-primary shrink-0">
-                              {getInitials(p.name)}
-                            </span>
-                            {p.name}
-                          </button>
-                        ))}
-                      </div>
-                    </PopoverContent>
-                  </Popover>
-
-                  {/* Due date */}
-                  <div className="flex items-center gap-1">
-                    <input
-                      type="date"
-                      value={dueDate || ''}
-                      onChange={e => handleDueDate(item, e.target.value || null)}
-                      className={`text-[10px] bg-transparent outline-none border-none w-[90px] cursor-pointer ${isOverdue ? 'text-destructive font-medium' : 'text-muted-foreground'}`}
-                    />
-                    {!dueDate && (
-                      <CalendarDays className="h-3 w-3 text-muted-foreground pointer-events-none -ml-5" />
-                    )}
-                  </div>
-                </div>
-              </div>
-              <button
-                onClick={() => removeCheckItem(item)}
-                className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive mt-0.5"
-              >
-                <Trash2 className="h-3 w-3" />
-              </button>
-            </div>
-          );
-        })}
+        {tree.map(item => (
+          <ChecklistItem
+            key={item.id}
+            item={item}
+            depth={0}
+            profiles={profiles}
+            assignableProfiles={assignableProfiles}
+            task={task}
+            upsertCheckItem={upsertCheckItem}
+            toggleCheck={toggleCheck}
+            removeCheckItem={removeCheckItem}
+            updateCheckItemText={updateCheckItemText}
+          />
+        ))}
       </div>
       <div className="flex gap-2">
         <Input
