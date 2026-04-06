@@ -217,8 +217,6 @@ export default function ProjectTemplateModal({ open, onOpenChange }: Props) {
           }
         }
       }
-        }
-      }
 
       toast({ title: 'Projeto criado a partir do template!', description: `"${useForm.name}" criado com sucesso.` });
       resetUse();
