@@ -23,6 +23,7 @@ import GanttChart from '@/components/obras/GanttChart';
 import ProjectPhasesManager from '@/components/obras/ProjectPhasesManager';
 import WBSImportModal from '@/components/obras/WBSImportModal';
 import ProjectTemplateModal from '@/components/obras/ProjectTemplateModal';
+import ImportTemplateToProjectModal from '@/components/obras/ImportTemplateToProjectModal';
 import PrevisionSyncModal from '@/components/obras/PrevisionSyncModal';
 import { useToast } from '@/hooks/use-toast';
 import type { ProjectStatus } from '@/types';
@@ -66,6 +67,7 @@ export default function Obras() {
   const [viewMode, setViewMode] = useState<'cards' | 'gantt'>('cards');
   const [wbsModalOpen, setWbsModalOpen] = useState(false);
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
+  const [importTemplateModalOpen, setImportTemplateModalOpen] = useState(false);
   const [previsionModalOpen, setPrevisionModalOpen] = useState(false);
   const [form, setForm] = useState({ name: '', address: '', client_name: '', start_date: '', end_date: '', budget: '', description: '', status: 'PLANNING' });
 
@@ -431,7 +433,19 @@ export default function Obras() {
                   </div>
                 </TabsContent>
                 <TabsContent value="phases" className="pt-4">
+                  <div className="flex justify-end mb-3">
+                    <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setImportTemplateModalOpen(true)}>
+                      <Layers className="h-3.5 w-3.5" /> Importar Template
+                    </Button>
+                  </div>
                   <ProjectPhasesManager projectId={selectedProject.id} />
+                  <ImportTemplateToProjectModal
+                    open={importTemplateModalOpen}
+                    onOpenChange={setImportTemplateModalOpen}
+                    projectId={selectedProject.id}
+                    projectName={selectedProject.name}
+                    projectEndDate={selectedProject.end_date}
+                  />
                 </TabsContent>
                 <TabsContent value="budget" className="pt-4">
                   <ProjectBudgetManager projectId={selectedProject.id} />
