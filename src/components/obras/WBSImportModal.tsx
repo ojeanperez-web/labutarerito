@@ -510,16 +510,28 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
           }
         } else {
           // Level 3+ (X.Y.Z...) → Create Checklist item on level-2 parent task
+          // with parent_id pointing to the checklist item of the parent code
           const parts = node.code.split('.');
           const parentTaskCode = `${parts[0]}.${parts[1]}`;
           const parentTaskId = taskMap.get(parentTaskCode);
+          const parentCheckCode = parts.slice(0, -1).join('.');
 
           if (parentTaskId) {
-            await supabase.from('task_checklist_items').insert({
+            // Find parent checklist item id (if level 4+)
+            const parentCheckId = parts.length > 3 ? checklistMap.get(parentCheckCode) || null : null;
+            
+            const { data: checkItem } = await supabase.from('task_checklist_items').insert({
               task_id: parentTaskId,
               text: `${node.code} - ${node.name}`,
               is_done: false,
-            });
+              parent_id: parentCheckId,
+              sort_order: checklistsCreated,
+              wbs_code: node.code,
+            } as any).select().single();
+            
+            if (checkItem) {
+              checklistMap.set(node.code, checkItem.id);
+            }
             checklistsCreated++;
           }
         }
