@@ -11,7 +11,7 @@ import { useProjects, useCreateProjectPhase, useCreateTask, useWbsTemplates, use
 import { useAuth } from '@/contexts/AuthContext';
 import { Upload, Loader2, Trash2, ChevronRight, ChevronDown, FileUp, TreePine, LayoutTemplate, Image, Save, BookmarkPlus, Link2, Link2Off, ArrowRight } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { wbsTemplates, type WBSNode } from '@/data/wbs-templates';
+import { wbsTemplates, type WBSNode, labutare2Dependencies } from '@/data/wbs-templates';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
@@ -305,6 +305,10 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
     const template = wbsTemplates.find(t => t.id === templateId);
     if (!template) return;
     setWbs(deepClone(template.themes));
+    // Auto-load dependencies for Labutare 2
+    if (templateId === 'labutare-2' && labutare2Dependencies) {
+      setDependencies(labutare2Dependencies.map(d => ({ from: d.from, to: d.to })));
+    }
     toast({ title: `Template "${template.label}" carregado com ${countNodes(template.themes)} itens.` });
   };
 
@@ -412,6 +416,7 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
       const activeNodes = wbs.filter(n => !n._removed);
       const phaseMap = new Map<string, string>(); // code -> phase_id
       const taskMap = new Map<string, string>();   // code -> task_id
+      const checklistMap = new Map<string, string>(); // code -> checklist_item_id
       let phasesCreated = 0;
       let tasksCreated = 0;
       let checklistsCreated = 0;
@@ -506,16 +511,28 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
           }
         } else {
           // Level 3+ (X.Y.Z...) → Create Checklist item on level-2 parent task
+          // with parent_id pointing to the checklist item of the parent code
           const parts = node.code.split('.');
           const parentTaskCode = `${parts[0]}.${parts[1]}`;
           const parentTaskId = taskMap.get(parentTaskCode);
+          const parentCheckCode = parts.slice(0, -1).join('.');
 
           if (parentTaskId) {
-            await supabase.from('task_checklist_items').insert({
+            // Find parent checklist item id (if level 4+)
+            const parentCheckId = parts.length > 3 ? checklistMap.get(parentCheckCode) || null : null;
+            
+            const { data: checkItem } = await supabase.from('task_checklist_items').insert({
               task_id: parentTaskId,
               text: `${node.code} - ${node.name}`,
               is_done: false,
-            });
+              parent_id: parentCheckId,
+              sort_order: checklistsCreated,
+              wbs_code: node.code,
+            } as any).select().single();
+            
+            if (checkItem) {
+              checklistMap.set(node.code, checkItem.id);
+            }
             checklistsCreated++;
           }
         }

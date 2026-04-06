@@ -855,8 +855,11 @@ export type Database = {
           due_date: string | null
           id: string
           is_done: boolean | null
+          parent_id: string | null
+          sort_order: number
           task_id: string
           text: string
+          wbs_code: string | null
         }
         Insert: {
           assigned_to?: string | null
@@ -864,8 +867,11 @@ export type Database = {
           due_date?: string | null
           id?: string
           is_done?: boolean | null
+          parent_id?: string | null
+          sort_order?: number
           task_id: string
           text: string
+          wbs_code?: string | null
         }
         Update: {
           assigned_to?: string | null
@@ -873,8 +879,11 @@ export type Database = {
           due_date?: string | null
           id?: string
           is_done?: boolean | null
+          parent_id?: string | null
+          sort_order?: number
           task_id?: string
           text?: string
+          wbs_code?: string | null
         }
         Relationships: [
           {
@@ -882,6 +891,13 @@ export type Database = {
             columns: ["assigned_to"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_checklist_items_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "task_checklist_items"
             referencedColumns: ["id"]
           },
           {
