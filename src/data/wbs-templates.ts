@@ -576,4 +576,5 @@ export const wbsTemplates: WBSTemplate[] = [
       },
     ],
   },
+  labutare2Template,
 ];
