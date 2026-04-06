@@ -1,94 +1,62 @@
-## Reestruturar EAP: Etapas → Tarefas → Checklists com Progresso em Cascata
+
+
+## Novo Template "Labutare 2" com Sub-checklists Aninhados
 
 ### Contexto
 
-A EAP precisa seguir uma regra clara:
+O arquivo XLSX contém ~660 itens organizados em 7 demandas principais (1-7) com até 6 níveis de profundidade. A regra de mapeamento escolhida é **sub-checklists aninhados**:
 
-- **Número inteiro** (1, 2, 3...) = **ETAPA** (fase do projeto, tabela `project_phases`)
-- **X.Y** (4.1, 5.2, 6.1...) = **TAREFA** (tabela `tasks`, visível no dashboard Tarefas)
-- **X.Y.Z+** (6.1.1, 6.2.3...) = **Checklist** dentro da tarefa pai (tabela `task_checklist_items`)
+- **x** (inteiro) = Etapa (`project_phases`)
+- **x.y** (1 ponto) = Tarefa (`tasks`)
+- **x.y.z+** (2+ pontos) = Checklist, com hierarquia preservada via `parent_id`
 
-Ao concluir tarefas, o progresso da etapa e do projeto deve ser recalculado automaticamente.
+O arquivo também traz **dependências** (coluna Predecessora) que serão mapeadas como `task_dependencies`.
 
-### O que sera feito
+### O que será feito
 
-**1. Migração: vincular tarefas a etapas**
+#### 1. Migração: adicionar `parent_id` ao `task_checklist_items`
 
-Adicionar coluna `phase_id` na tabela `tasks` (referenciando `project_phases.id`). Isso permite calcular o progresso de cada etapa com base nas tarefas concluídas.
+Adicionar coluna `parent_id uuid REFERENCES task_checklist_items(id)` para permitir checklists aninhados. Também adicionar `sort_order int DEFAULT 0` e `wbs_code text` para manter a referência da EAP.
 
-**2. Refatorar a lógica de importação da EAP** (`WBSImportModal.tsx`)
+#### 2. Adicionar template "Labutare 2" ao `wbs-templates.ts`
 
-Regra de mapeamento:
+Converter toda a estrutura do XLSX para o formato `WBSTemplate` no arquivo local, incluindo todos os ~660 nós com a hierarquia completa.
 
-- Nível 1 (código sem ponto: `1`, `2`, `6`) → cria `project_phase`
-- Nível 2 (um ponto: `4.1`, `6.2`) → cria `task` vinculada à fase, com `phase_id`
-- Nível 3+ (dois ou mais pontos: `6.1.1`, `6.2.3`) → cria `task_checklist_item` na tarefa pai do nível 2
+#### 3. Atualizar lógica de importação no `WBSImportModal.tsx`
 
-Etapas sem sub-itens (ex: `1 - Documentação Preliminar`) criam uma tarefa única com mesmo nome vinculada à fase.
+Ajustar para que ao importar esta EAP profunda:
+- Nível 1 (ex: `4`) → `project_phases`
+- Nível 2 (ex: `4.1`) → `tasks` com `phase_id`
+- Nível 3+ (ex: `4.1.2`, `4.1.2.1`) → `task_checklist_items` com `parent_id` referenciando o checklist pai
+- Dependências da coluna "Predecessora" → `task_dependencies`
 
-**3. Cálculo automático de progresso em cascata**
+#### 4. Atualizar `ChecklistSection.tsx` para renderização aninhada
 
-Criar um trigger no banco que recalcula:
-
-- `project_phases.progress_percent` = % de tarefas DONE naquela fase
-- `projects.progress_percent` = média ponderada das fases (por quantidade de tarefas)
-
-O trigger dispara a cada UPDATE em `tasks.status` (quando muda para/de DONE).
-
-**4. Atualizar UI para exibir progresso calculado**
-
-- Cards de projeto em `Obras.tsx`: remover slider manual de progresso, usar valor calculado automaticamente
-- Cards de etapa em `ProjectPhasesManager.tsx`: exibir progresso baseado nas tarefas vinculadas
-- Filtro de tarefas por etapa no dashboard `Tarefas.tsx`: novo filtro por fase
-
-**5. Atualizar hooks de dados**
-
-- `useCreateTask`: incluir `phase_id` nos dados enviados
-- `useTasks`: incluir `phase_id` nos retornos
-- Novo: `useTasksByPhase(phaseId)` para listar tarefas de uma etapa
-
-6. Atualização do template.  
-o template podera ser editado para o melhor uso a ser definido pelo usuário no momento da abertura do projeto. Importante então repassar as etapas e tarefas antes da criação do projeto, visualmente.  
-O usuário poderá nesse momento linkar etapas e tarefas como pre e pós obirgatoriamento.
+Modificar a exibição do checklist para suportar hierarquia visual:
+- Indentação por nível
+- Colapsar/expandir sub-checklists
+- Progresso calculado recursivamente (sub-itens contribuem para o item pai)
 
 ### Arquivos afetados
 
+| Arquivo | Ação |
+|---------|------|
+| `supabase/migrations/...` | Criar — `parent_id`, `sort_order`, `wbs_code` em `task_checklist_items` |
+| `src/data/wbs-templates.ts` | Editar — adicionar template Labutare 2 com ~660 nós |
+| `src/components/obras/WBSImportModal.tsx` | Editar — lógica de importação multi-nível com parent_id |
+| `src/components/tasks/ChecklistSection.tsx` | Editar — renderização hierárquica de checklists |
+| `src/hooks/use-supabase-data.ts` | Editar — ajustar query de checklist para incluir parent_id |
 
-| Arquivo                                         | Acao                                               |
-| ----------------------------------------------- | -------------------------------------------------- |
-| Migration SQL                                   | Criar — `phase_id` em tasks + trigger de progresso |
-| `src/components/obras/WBSImportModal.tsx`       | Editar — nova lógica de mapeamento EAP             |
-| `src/pages/Obras.tsx`                           | Editar — progresso automático (remover slider)     |
-| `src/components/obras/ProjectPhasesManager.tsx` | Editar — mostrar progresso por tarefas             |
-| `src/pages/Tarefas.tsx`                         | Editar — filtro por etapa                          |
-| `src/hooks/use-supabase-data.ts`                | Editar — `phase_id` nos hooks                      |
+### Detalhes técnicos
 
-
-### Detalhes tecnicos
-
-**Trigger SQL de progresso:**
-
-```sql
--- Ao mudar status de uma task, recalcula progress da phase e do project
-CREATE FUNCTION recalculate_phase_progress()
-  RETURNS trigger AS $$
-  -- Conta tasks DONE / total na phase
-  -- Atualiza project_phases.progress_percent
-  -- Depois recalcula projects.progress_percent como média das fases
-$$;
-
-CREATE TRIGGER trg_recalc_progress
-  AFTER UPDATE OF status ON tasks
-  FOR EACH ROW EXECUTE FUNCTION recalculate_phase_progress();
-```
-
-**Mapeamento de importação (pseudocódigo):**
-
+**Mapeamento de importação:**
 ```text
-Para cada nó da EAP:
-  Se código não tem ponto (ex: "4") → criar phase
-  Se código tem 1 ponto (ex: "4.1") → criar task com phase_id da fase pai
-  Se código tem 2+ pontos (ex: "6.1.1") → criar checklist_item na task "6.1"
-  
-Etapa sem filhos (ex: "1") → criar phase + 1 task automática
+Para cada nó do template:
+  Sem ponto → project_phase
+  1 ponto (x.y) → task
+  2+ pontos (x.y.z...) → checklist_item
+    parent_id = checklist_item do código pai (ex: 5.3.1 é pai de 5.3.1.2)
 ```
+
+**Dependências:** Parsed da coluna "Predecessora", convertidas em `task_dependencies` entre tarefas (nível x.y). Dependências entre checklists serão ignoradas (não há bloqueio nesse nível).
+
