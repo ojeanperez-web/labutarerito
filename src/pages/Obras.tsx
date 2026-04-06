@@ -67,6 +67,7 @@ export default function Obras() {
   const [viewMode, setViewMode] = useState<'cards' | 'gantt'>('cards');
   const [wbsModalOpen, setWbsModalOpen] = useState(false);
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
+  const [importTemplateModalOpen, setImportTemplateModalOpen] = useState(false);
   const [previsionModalOpen, setPrevisionModalOpen] = useState(false);
   const [form, setForm] = useState({ name: '', address: '', client_name: '', start_date: '', end_date: '', budget: '', description: '', status: 'PLANNING' });
 
