@@ -416,6 +416,7 @@ export default function WBSImportModal({ open, onOpenChange, preselectedProjectI
       const activeNodes = wbs.filter(n => !n._removed);
       const phaseMap = new Map<string, string>(); // code -> phase_id
       const taskMap = new Map<string, string>();   // code -> task_id
+      const checklistMap = new Map<string, string>(); // code -> checklist_item_id
       let phasesCreated = 0;
       let tasksCreated = 0;
       let checklistsCreated = 0;
