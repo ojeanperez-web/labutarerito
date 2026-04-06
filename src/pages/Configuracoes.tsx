@@ -126,6 +126,7 @@ export default function Configuracoes() {
           <TabsList>
             <TabsTrigger value="geral">Geral</TabsTrigger>
             <TabsTrigger value="equipes">Equipes</TabsTrigger>
+            {isDirector && <TabsTrigger value="usuarios">Usuários</TabsTrigger>}
           </TabsList>
           <TabsContent value="geral" className="mt-4 space-y-6">
             {settingsContent}
