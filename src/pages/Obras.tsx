@@ -433,7 +433,19 @@ export default function Obras() {
                   </div>
                 </TabsContent>
                 <TabsContent value="phases" className="pt-4">
+                  <div className="flex justify-end mb-3">
+                    <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setImportTemplateModalOpen(true)}>
+                      <Layers className="h-3.5 w-3.5" /> Importar Template
+                    </Button>
+                  </div>
                   <ProjectPhasesManager projectId={selectedProject.id} />
+                  <ImportTemplateToProjectModal
+                    open={importTemplateModalOpen}
+                    onOpenChange={setImportTemplateModalOpen}
+                    projectId={selectedProject.id}
+                    projectName={selectedProject.name}
+                    projectEndDate={selectedProject.end_date}
+                  />
                 </TabsContent>
                 <TabsContent value="budget" className="pt-4">
                   <ProjectBudgetManager projectId={selectedProject.id} />
