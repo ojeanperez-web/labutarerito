@@ -13,6 +13,9 @@ export interface WBSTemplate {
   themes: WBSNode[];
 }
 
+import { labutare2Template, labutare2Dependencies } from './wbs-templates-labutare2';
+export { labutare2Dependencies } from './wbs-templates-labutare2';
+
 export const wbsTemplates: WBSTemplate[] = [
   {
     id: 'residencial-padrao',
