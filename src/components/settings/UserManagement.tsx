@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from 'sonner';
-import { UserPlus, Trash2, Search, Shield } from 'lucide-react';
+import { UserPlus, Trash2, Search, Shield, Pencil } from 'lucide-react';
 import type { Database } from '@/integrations/supabase/types';
 
 type AppRole = Database['public']['Enums']['app_role'];
@@ -36,6 +36,7 @@ export default function UserManagement() {
   const [search, setSearch] = useState('');
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ userId: string; name: string } | null>(null);
+  const [editTarget, setEditTarget] = useState<{ userId: string; name: string; email: string } | null>(null);
   const [newUser, setNewUser] = useState({ name: '', email: '', password: '', role: 'COLLABORATOR' as AppRole });
 
   const { data: profiles = [], isLoading: loadingProfiles } = useQuery({
@@ -117,6 +118,22 @@ export default function UserManagement() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const updateProfileMutation = useMutation({
+    mutationFn: async ({ userId, name, email }: { userId: string; name: string; email: string }) => {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ name, email })
+        .eq('user_id', userId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['all-profiles'] });
+      setEditTarget(null);
+      toast.success('Perfil atualizado');
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
@@ -145,7 +162,7 @@ export default function UserManagement() {
                 <TableHead>Nome</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead>Cargo</TableHead>
-                <TableHead className="w-[60px]" />
+                <TableHead className="w-[100px]" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -185,7 +202,15 @@ export default function UserManagement() {
                         </SelectContent>
                       </Select>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="flex gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={() => setEditTarget({ userId: user.user_id, name: user.name, email: user.email })}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
                       <Button
                         variant="ghost"
                         size="icon"
@@ -266,6 +291,44 @@ export default function UserManagement() {
               disabled={deleteUserMutation.isPending}
             >
               {deleteUserMutation.isPending ? 'Removendo...' : 'Remover'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Dialog */}
+      <Dialog open={!!editTarget} onOpenChange={() => setEditTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Editar Usuário</DialogTitle>
+            <DialogDescription>Atualize o nome e email do usuário.</DialogDescription>
+          </DialogHeader>
+          {editTarget && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Nome</Label>
+                <Input
+                  value={editTarget.name}
+                  onChange={(e) => setEditTarget({ ...editTarget, name: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Email</Label>
+                <Input
+                  type="email"
+                  value={editTarget.email}
+                  onChange={(e) => setEditTarget({ ...editTarget, email: e.target.value })}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditTarget(null)}>Cancelar</Button>
+            <Button
+              onClick={() => editTarget && updateProfileMutation.mutate(editTarget)}
+              disabled={!editTarget?.name || !editTarget?.email || updateProfileMutation.isPending}
+            >
+              {updateProfileMutation.isPending ? 'Salvando...' : 'Salvar'}
             </Button>
           </DialogFooter>
         </DialogContent>
