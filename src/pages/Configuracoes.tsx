@@ -14,6 +14,7 @@ import UserManagement from '@/components/settings/UserManagement';
 export default function Configuracoes() {
   const { role } = useAuth();
   const isAdmin = ['DIRECTOR', 'MANAGER'].includes(role || '');
+  const isDirector = role === 'DIRECTOR';
 
   const [inactivityMinutes, setInactivityMinutes] = useState(30);
   const [privacyThreshold, setPrivacyThreshold] = useState(5);
