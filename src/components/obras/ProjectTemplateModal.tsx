@@ -10,9 +10,11 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Loader2, Copy, Plus, Trash2, Layers } from 'lucide-react';
 import { useProjectTemplates, useCreateProjectTemplate, useDeleteProjectTemplate, useCreateProject, useCreateProjectPhase, useCreateTask, useSquads } from '@/hooks/use-supabase-data';
-import { wbsTemplates } from '@/data/wbs-templates';
+import { wbsTemplates, type WBSNode } from '@/data/wbs-templates';
+import { labutare2Dependencies } from '@/data/wbs-templates-labutare2';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
 import type { ProjectStatus } from '@/types';
 
 const statusLabels: Record<string, string> = {
