@@ -139,7 +139,6 @@ export default function Configuracoes() {
               <UserManagement />
             </TabsContent>
           )}
-          </TabsContent>
         </Tabs>
       ) : (
         <div className="space-y-6">{settingsContent}</div>
