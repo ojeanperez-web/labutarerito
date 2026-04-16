@@ -68,6 +68,7 @@ export function useRemoveProjectMember() {
     },
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ['project-members', vars.project_id] });
+      qc.invalidateQueries({ queryKey: ['all-project-members'] });
       qc.invalidateQueries({ queryKey: ['projects'] });
     },
   });
