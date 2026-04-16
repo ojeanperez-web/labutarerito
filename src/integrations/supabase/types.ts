@@ -1406,6 +1406,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      coordinator_can_manage_profile: {
+        Args: { _coord_user_id: string; _profile_id: string }
+        Returns: boolean
+      }
+      coordinator_can_manage_squad: {
+        Args: { _coord_user_id: string; _squad_id: string }
+        Returns: boolean
+      }
       get_user_role: {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["app_role"]
