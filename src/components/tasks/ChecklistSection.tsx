@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Plus, Trash2, User, CalendarDays, ChevronRight, ChevronDown, Users, X } from 'lucide-react';
+import { Plus, Trash2, User, CalendarDays, ChevronRight, ChevronDown, Users, X, Ban } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -7,7 +7,9 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useSquadMembers } from '@/hooks/use-supabase-data';
+import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
+import { cn } from '@/lib/utils';
 
 interface Props {
   task: any;
@@ -65,7 +67,7 @@ function countRecursive(nodes: any[]): { done: number; total: number } {
 }
 
 function ChecklistItem({
-  item, depth, profiles, assignableProfiles, task, upsertCheckItem, toggleCheck, removeCheckItem, updateCheckItemText,
+  item, depth, profiles, assignableProfiles, task, upsertCheckItem, toggleCheck, removeCheckItem, updateCheckItemText, canMarkNA,
 }: {
   item: any;
   depth: number;
@@ -76,9 +78,11 @@ function ChecklistItem({
   toggleCheck: (item: any) => void;
   removeCheckItem: (item: any) => void;
   updateCheckItemText: (item: any, text: string) => void;
+  canMarkNA: boolean;
 }) {
   const [expanded, setExpanded] = useState(true);
   const hasChildren = item._children && item._children.length > 0;
+  const isNA = !!item.is_na;
 
   const childStats = useMemo(() => {
     if (!hasChildren) return null;
