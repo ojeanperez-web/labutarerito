@@ -21,7 +21,7 @@ import {
   useChecklistItems, useUpsertChecklistItem, useDeleteChecklistItem,
   useTaskComments, useCreateComment,
   useTaskStatusEvents, useFocusSessions, useProfiles, useProjects, useTasks,
-  useSquads, useTaskSquads, useAddTaskSquad, useRemoveTaskSquad,
+  useSquads, useTaskSquads, useAddTaskSquad, useRemoveTaskSquad, useUpdateTask,
 } from '@/hooks/use-supabase-data';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Task, TaskStatus } from '@/types';
@@ -83,6 +83,7 @@ export function TaskDetailDrawer({ task, open, onOpenChange }: Props) {
   const createComment = useCreateComment();
   const addSquad = useAddTaskSquad();
   const removeSquad = useRemoveTaskSquad();
+  const updateTask = useUpdateTask();
 
   const [activeSection, setActiveSection] = useState<SectionId>('purpose');
   const [newComment, setNewComment] = useState('');
@@ -216,17 +217,58 @@ export function TaskDetailDrawer({ task, open, onOpenChange }: Props) {
                 <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Descrição</h4>
                 <p className="text-sm text-muted-foreground leading-relaxed">{task.description}</p>
               </div>
-              {collaborators.length > 0 && (
-                <>
-                  <Separator />
-                  <div>
-                    <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Colaboradores</h4>
-                    <div className="flex flex-wrap gap-1.5">
-                      {collaborators.map((u: any) => u && <Badge key={u.id} variant="outline" className="text-[10px]">{u.name}</Badge>)}
-                    </div>
+              <Separator />
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Colaboradores</h4>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px] gap-1">
+                        <Plus className="h-3 w-3" /> Adicionar
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-64 p-1 max-h-64 overflow-auto" align="end">
+                      <div className="space-y-0.5">
+                        {profiles
+                          .filter((p: any) => p.id !== task.owner_id && !collaboratorIds.includes(p.id))
+                          .map((p: any) => (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => updateTask.mutate({ id: task.id, collaborator_ids: [...collaboratorIds, p.id] })}
+                              className="w-full text-left text-xs px-2 py-1.5 rounded hover:bg-muted flex items-center gap-2"
+                            >
+                              <span className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center text-[9px] font-semibold text-primary shrink-0">
+                                {p.name?.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase() || '?'}
+                              </span>
+                              <span className="flex-1">{p.name}</span>
+                            </button>
+                          ))}
+                        {profiles.filter((p: any) => p.id !== task.owner_id && !collaboratorIds.includes(p.id)).length === 0 && (
+                          <p className="text-[11px] text-muted-foreground text-center py-2">Sem pessoas disponíveis</p>
+                        )}
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                </div>
+                {collaborators.length === 0 ? (
+                  <p className="text-xs text-muted-foreground italic">Nenhum colaborador. Apenas o responsável.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {collaborators.map((u: any) => u && (
+                      <Badge key={u.id} variant="outline" className="text-[10px] gap-1 pr-1">
+                        {u.name}
+                        <button
+                          onClick={() => updateTask.mutate({ id: task.id, collaborator_ids: collaboratorIds.filter(cid => cid !== u.id) })}
+                          className="hover:text-destructive"
+                        >
+                          <Trash2 className="h-2.5 w-2.5" />
+                        </button>
+                      </Badge>
+                    ))}
                   </div>
-                </>
-              )}
+                )}
+              </div>
             </div>
           )}
 
