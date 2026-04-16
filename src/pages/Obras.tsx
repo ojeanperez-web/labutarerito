@@ -27,6 +27,8 @@ import ProjectTemplateModal from '@/components/obras/ProjectTemplateModal';
 import ImportTemplateToProjectModal from '@/components/obras/ImportTemplateToProjectModal';
 import PrevisionSyncModal from '@/components/obras/PrevisionSyncModal';
 import ProjectTeamManager from '@/components/obras/ProjectTeamManager';
+import TeamScopeSelector from '@/components/obras/TeamScopeSelector';
+import { useAddProjectMember, useAddProjectSquad } from '@/hooks/use-project-team';
 import { useToast } from '@/hooks/use-toast';
 import type { ProjectStatus } from '@/types';
 
