@@ -336,12 +336,26 @@ function ChecklistItem({
             <Progress value={(childStats.done / childStats.total) * 100} className="h-1 mt-1" />
           )}
         </div>
-        <button
-          onClick={() => removeCheckItem(item)}
-          className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive mt-0.5"
-        >
-          <Trash2 className="h-3 w-3" />
-        </button>
+        <div className="flex items-center gap-1 mt-0.5">
+          {canMarkNA && (
+            <button
+              onClick={handleToggleNA}
+              title={isNA ? 'Reativar item' : 'Marcar como Não se aplica'}
+              className={cn(
+                'transition-opacity',
+                isNA ? 'text-primary opacity-100' : 'opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Ban className="h-3 w-3" />
+            </button>
+          )}
+          <button
+            onClick={() => removeCheckItem(item)}
+            className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
+          >
+            <Trash2 className="h-3 w-3" />
+          </button>
+        </div>
       </div>
       {expanded && hasChildren && item._children.map((child: any) => (
         <ChecklistItem
@@ -355,6 +369,7 @@ function ChecklistItem({
           toggleCheck={toggleCheck}
           removeCheckItem={removeCheckItem}
           updateCheckItemText={updateCheckItemText}
+          canMarkNA={canMarkNA}
         />
       ))}
     </div>
@@ -367,6 +382,8 @@ export function ChecklistSection({
   newCheckItem, setNewCheckItem, addCheckItem,
 }: Props) {
   const { data: squadMembers = [] } = useSquadMembers();
+  const { role } = useAuth();
+  const canMarkNA = role === 'DIRECTOR' || role === 'MANAGER' || role === 'COORDINATOR';
 
   const taskSquadIds = task.squad_id ? [task.squad_id] : [];
   const relevantMemberUserIds = squadMembers
@@ -402,6 +419,7 @@ export function ChecklistSection({
             toggleCheck={toggleCheck}
             removeCheckItem={removeCheckItem}
             updateCheckItemText={updateCheckItemText}
+            canMarkNA={canMarkNA}
           />
         ))}
       </div>
