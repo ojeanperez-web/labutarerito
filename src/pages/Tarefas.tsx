@@ -253,6 +253,11 @@ export default function Tarefas() {
 
   const openTask = (task: any) => { setSelectedTask(task); setDrawerOpen(true); };
 
+  const handleQuickDueDate = (taskId: string, iso: string | null) => {
+    updateTask.mutate({ id: taskId, due_date: iso } as any);
+    toast({ title: iso ? 'Prazo atualizado' : 'Prazo removido', description: iso ? new Date(iso + 'T00:00:00').toLocaleDateString('pt-BR') : undefined });
+  };
+
   const handleTaskCreated = (taskData: Task) => {
     createTask.mutate({
       title: taskData.title,
