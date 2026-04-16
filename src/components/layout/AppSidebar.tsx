@@ -1,6 +1,6 @@
 import {
-  Calendar, CheckSquare, LayoutDashboard, Activity, Shield, Settings, Sun, Moon, ChevronUp, LogOut,
-  Building2, DollarSign, Clock, Flame,
+  CheckSquare, LayoutDashboard, Activity, Shield, Settings, Sun, ChevronUp, LogOut,
+  Building2, DollarSign, Clock, Flame, Lock,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -14,17 +14,24 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { toast } from '@/hooks/use-toast';
 import type { AppRole } from '@/types';
 
-const navItems = [
+const navItems: {
+  label: string;
+  icon: any;
+  path: string;
+  roles: AppRole[];
+  directorOnly?: boolean;
+}[] = [
   { label: 'Meu Dia', icon: Sun, path: '/meu-dia', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'COLLABORATOR', 'HR_SST'] },
   { label: 'Tarefas', icon: CheckSquare, path: '/tarefas', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'COLLABORATOR'] },
   { label: 'Dashboards', icon: LayoutDashboard, path: '/dashboards', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'HR_SST'] },
   { label: 'Ritmo', icon: Activity, path: '/ritmo', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'COLLABORATOR'] },
   { label: 'Obras', icon: Building2, path: '/obras', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'COLLABORATOR'] },
-  { label: 'Financeiro', icon: DollarSign, path: '/financeiro', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR'] },
-  { label: 'Timesheet', icon: Clock, path: '/timesheet', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'COLLABORATOR'] },
-  { label: 'NR-1', icon: Shield, path: '/nr1', roles: ['DIRECTOR', 'MANAGER', 'HR_SST', 'COLLABORATOR'] },
+  { label: 'Financeiro', icon: DollarSign, path: '/financeiro', roles: ['DIRECTOR'], directorOnly: true },
+  { label: 'Timesheet', icon: Clock, path: '/timesheet', roles: ['DIRECTOR'], directorOnly: true },
+  { label: 'NR-1', icon: Shield, path: '/nr1', roles: ['DIRECTOR'], directorOnly: true },
   { label: 'Configurações', icon: Settings, path: '/configuracoes', roles: ['DIRECTOR', 'MANAGER', 'COORDINATOR', 'COLLABORATOR', 'HR_SST'] },
 ];
 
@@ -42,12 +49,8 @@ export default function AppSidebar() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const userRole = role || 'COLLABORATOR';
+  const userRole = (role || 'COLLABORATOR') as AppRole;
   const userName = profile?.name || 'Usuário';
-
-  const visibleItems = navItems.filter(item =>
-    item.roles.includes(userRole)
-  );
 
   const initials = userName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
 
@@ -85,18 +88,42 @@ export default function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {visibleItems.map(item => (
-                <SidebarMenuItem key={item.path}>
-                  <SidebarMenuButton
-                    isActive={location.pathname === item.path}
-                    onClick={() => navigate(item.path)}
-                    tooltip={item.label}
-                  >
-                    <item.icon className="h-4 w-4" />
-                    <span>{item.label}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {navItems.map(item => {
+                const allowed = item.roles.includes(userRole);
+                // Hide entries that aren't relevant at all (e.g. Tarefas para HR_SST).
+                // Mostrar como "desabilitado" apenas itens directorOnly para não-diretores
+                // que normalmente teriam acesso ao app principal.
+                if (!allowed && !item.directorOnly) return null;
+
+                const isLocked = !allowed && item.directorOnly;
+                const isActive = location.pathname === item.path;
+
+                return (
+                  <SidebarMenuItem key={item.path}>
+                    <SidebarMenuButton
+                      isActive={isActive}
+                      onClick={() => {
+                        if (isLocked) {
+                          toast({
+                            title: 'Acesso restrito',
+                            description: 'Apenas diretores podem acessar esta área.',
+                            variant: 'destructive',
+                          });
+                          return;
+                        }
+                        navigate(item.path);
+                      }}
+                      tooltip={isLocked ? `${item.label} — Apenas Diretores` : item.label}
+                      aria-disabled={isLocked}
+                      className={isLocked ? 'opacity-50 cursor-not-allowed hover:bg-transparent' : ''}
+                    >
+                      <item.icon className="h-4 w-4" />
+                      <span className="flex-1">{item.label}</span>
+                      {isLocked && <Lock className="h-3 w-3 text-muted-foreground" />}
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
