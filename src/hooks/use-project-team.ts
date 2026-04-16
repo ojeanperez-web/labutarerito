@@ -1,6 +1,28 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 
+// ─── all project_members / project_squads (para listas em /obras) ───
+export function useAllProjectMembers() {
+  return useQuery({
+    queryKey: ['all-project-members'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('project_members').select('*');
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useAllProjectSquads() {
+  return useQuery({
+    queryKey: ['all-project-squads'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('project_squads').select('*');
+      if (error) throw error;
+      return data;
+    },
+  });
+}
 // ─── project_members ───
 export function useProjectMembers(projectId: string | undefined) {
   return useQuery({
@@ -31,6 +53,7 @@ export function useAddProjectMember() {
     },
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ['project-members', vars.project_id] });
+      qc.invalidateQueries({ queryKey: ['all-project-members'] });
       qc.invalidateQueries({ queryKey: ['projects'] });
     },
   });
@@ -45,6 +68,7 @@ export function useRemoveProjectMember() {
     },
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ['project-members', vars.project_id] });
+      qc.invalidateQueries({ queryKey: ['all-project-members'] });
       qc.invalidateQueries({ queryKey: ['projects'] });
     },
   });
@@ -80,6 +104,7 @@ export function useAddProjectSquad() {
     },
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ['project-squads', vars.project_id] });
+      qc.invalidateQueries({ queryKey: ['all-project-squads'] });
       qc.invalidateQueries({ queryKey: ['projects'] });
     },
   });
@@ -94,6 +119,7 @@ export function useRemoveProjectSquad() {
     },
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ['project-squads', vars.project_id] });
+      qc.invalidateQueries({ queryKey: ['all-project-squads'] });
       qc.invalidateQueries({ queryKey: ['projects'] });
     },
   });

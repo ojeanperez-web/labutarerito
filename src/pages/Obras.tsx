@@ -16,7 +16,8 @@ import {
   LayoutGrid, GanttChart as GanttIcon, TrendingUp, FileCheck, Landmark, ScrollText,
   HardHat, PauseCircle, CheckCircle2, ClipboardList, BarChart3, TreePine, Layers, RefreshCw
 } from 'lucide-react';
-import { useProjects, useCreateProject, useUpdateProject, useAllProjectPhases, useTasks, useProfiles, useSquadMembers, useTaskDependencies } from '@/hooks/use-supabase-data';
+import { useProjects, useCreateProject, useUpdateProject, useAllProjectPhases, useTasks, useProfiles, useSquadMembers, useTaskDependencies, useSquads } from '@/hooks/use-supabase-data';
+import { useAllProjectMembers, useAllProjectSquads } from '@/hooks/use-project-team';
 import ProjectBudgetManager from '@/components/obras/ProjectBudgetManager';
 import DeadlineCompatibility from '@/components/obras/DeadlineCompatibility';
 import GanttChart from '@/components/obras/GanttChart';
@@ -50,6 +51,62 @@ function formatCurrency(value: number) {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(value);
 }
 
+function initials(name: string) {
+  return (name || '?').split(' ').map((n) => n[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
+}
+
+function ProjectTeamPreview({
+  members, squads, profiles, squadsList,
+}: {
+  members: any[]; squads: any[]; profiles: any[]; squadsList: any[];
+}) {
+  const memberProfiles = members
+    .map((m) => profiles.find((p) => p.id === m.profile_id))
+    .filter(Boolean);
+  const visible = memberProfiles.slice(0, 3);
+  const overflow = memberProfiles.length - visible.length;
+
+  const squadNames = squads
+    .map((ps) => squadsList.find((s) => s.id === ps.squad_id)?.name)
+    .filter(Boolean) as string[];
+
+  if (memberProfiles.length === 0 && squadNames.length === 0) {
+    return <p className="text-[10px] text-muted-foreground/60 italic">Sem equipe vinculada</p>;
+  }
+
+  return (
+    <div className="flex items-center gap-2 flex-wrap">
+      {memberProfiles.length > 0 && (
+        <div className="flex items-center -space-x-1.5" title={memberProfiles.map((p: any) => p.name).join(', ')}>
+          {visible.map((p: any) => (
+            <div
+              key={p.id}
+              title={p.name}
+              className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/15 text-[9px] font-semibold text-primary ring-2 ring-background"
+            >
+              {initials(p.name)}
+            </div>
+          ))}
+          {overflow > 0 && (
+            <div className="flex h-6 min-w-6 px-1 items-center justify-center rounded-full bg-muted text-[9px] font-semibold text-muted-foreground ring-2 ring-background">
+              +{overflow}
+            </div>
+          )}
+        </div>
+      )}
+      {squadNames.slice(0, 3).map((n) => (
+        <Badge key={n} variant="secondary" className="text-[9px] gap-1 h-5 px-1.5">
+          <Users className="h-2.5 w-2.5" />
+          {n}
+        </Badge>
+      ))}
+      {squadNames.length > 3 && (
+        <Badge variant="outline" className="text-[9px] h-5 px-1.5">+{squadNames.length - 3}</Badge>
+      )}
+    </div>
+  );
+}
+
 export default function Obras() {
   const { data: projects, isLoading } = useProjects();
   const { data: allPhases } = useAllProjectPhases();
@@ -57,6 +114,9 @@ export default function Obras() {
   const { data: allDependencies } = useTaskDependencies();
   const { data: allProfiles } = useProfiles();
   const { data: allSquadMembers } = useSquadMembers();
+  const { data: allSquads } = useSquads();
+  const { data: allProjectMembers } = useAllProjectMembers();
+  const { data: allProjectSquads } = useAllProjectSquads();
   const createProject = useCreateProject();
   const updateProject = useUpdateProject();
   const { toast } = useToast();
@@ -388,6 +448,15 @@ export default function Obras() {
                   </div>
 
                   {p.budget > 0 && <div className="text-xs text-muted-foreground">Orçamento: <span className="font-medium text-foreground">{formatCurrency(p.budget)}</span></div>}
+
+                  <div className="pt-1 border-t border-border/50">
+                    <ProjectTeamPreview
+                      members={(allProjectMembers || []).filter((m: any) => m.project_id === p.id)}
+                      squads={(allProjectSquads || []).filter((ps: any) => ps.project_id === p.id)}
+                      profiles={(allProfiles as any[]) || []}
+                      squadsList={(allSquads as any[]) || []}
+                    />
+                  </div>
                 </CardContent>
               </Card>
             );
