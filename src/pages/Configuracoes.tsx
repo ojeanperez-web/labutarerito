@@ -13,8 +13,9 @@ import UserManagement from '@/components/settings/UserManagement';
 
 export default function Configuracoes() {
   const { role } = useAuth();
-  const isAdmin = ['DIRECTOR', 'MANAGER'].includes(role || '');
+  const isAdmin = ['DIRECTOR', 'MANAGER', 'COORDINATOR'].includes(role || '');
   const isDirector = role === 'DIRECTOR';
+  const canManageUsers = ['DIRECTOR', 'COORDINATOR'].includes(role || '');
 
   const [inactivityMinutes, setInactivityMinutes] = useState(30);
   const [privacyThreshold, setPrivacyThreshold] = useState(5);
@@ -126,7 +127,7 @@ export default function Configuracoes() {
           <TabsList>
             <TabsTrigger value="geral">Geral</TabsTrigger>
             <TabsTrigger value="equipes">Equipes</TabsTrigger>
-            {isDirector && <TabsTrigger value="usuarios">Usuários</TabsTrigger>}
+            {canManageUsers && <TabsTrigger value="usuarios">Usuários</TabsTrigger>}
           </TabsList>
           <TabsContent value="geral" className="mt-4 space-y-6">
             {settingsContent}
@@ -134,7 +135,7 @@ export default function Configuracoes() {
           <TabsContent value="equipes" className="mt-4">
             <TeamManagement />
           </TabsContent>
-          {isDirector && (
+          {canManageUsers && (
             <TabsContent value="usuarios" className="mt-4">
               <UserManagement />
             </TabsContent>
