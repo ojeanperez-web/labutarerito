@@ -582,6 +582,7 @@ export default function Tarefas() {
                                     return depTask && depTask.status !== 'DONE';
                                   })}
                                   onDueDateChange={handleQuickDueDate}
+                                  onAssigneesUpdate={handleAssigneesUpdate}
                                 />
                               </div>
                             )}
