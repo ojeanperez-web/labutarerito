@@ -25,6 +25,7 @@ import WBSImportModal from '@/components/obras/WBSImportModal';
 import ProjectTemplateModal from '@/components/obras/ProjectTemplateModal';
 import ImportTemplateToProjectModal from '@/components/obras/ImportTemplateToProjectModal';
 import PrevisionSyncModal from '@/components/obras/PrevisionSyncModal';
+import ProjectTeamManager from '@/components/obras/ProjectTeamManager';
 import { useToast } from '@/hooks/use-toast';
 import type { ProjectStatus } from '@/types';
 
@@ -490,32 +491,7 @@ export default function Obras() {
                   })()}
                 </TabsContent>
                 <TabsContent value="team" className="pt-4">
-                  {(() => {
-                    const squadId = selectedProject.squad_id;
-                    if (!squadId) return <p className="text-sm text-muted-foreground text-center py-4">Nenhuma equipe vinculada a esta obra.</p>;
-                    const members = (allSquadMembers || []).filter((sm: any) => sm.squad_id === squadId);
-                    if (members.length === 0) return <p className="text-sm text-muted-foreground text-center py-4">Equipe sem membros.</p>;
-                    const getProfile = (id: string) => (allProfiles || []).find((p: any) => p.id === id);
-                    return (
-                      <div className="space-y-2">
-                        <p className="text-xs text-muted-foreground">{members.length} membro{members.length > 1 ? 's' : ''}</p>
-                        {members.map((sm: any) => {
-                          const profile = getProfile(sm.user_id);
-                          return (
-                            <div key={sm.id} className="flex items-center gap-3 rounded-md border p-3">
-                              <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-medium text-primary">
-                                {profile ? profile.name.split(' ').map((n: string) => n[0]).slice(0, 2).join('') : '?'}
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium truncate">{profile?.name || 'Desconhecido'}</p>
-                                <p className="text-[10px] text-muted-foreground">{profile?.email || ''}</p>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    );
-                  })()}
+                  <ProjectTeamManager projectId={selectedProject.id} />
                 </TabsContent>
               </Tabs>
             </>
