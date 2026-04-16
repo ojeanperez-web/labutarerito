@@ -465,6 +465,7 @@ export default function Tarefas() {
                                     const depTask = tasks.find((t: any) => t.id === d.depends_on_task_id);
                                     return depTask && depTask.status !== 'DONE';
                                   })}
+                                  onDueDateChange={handleQuickDueDate}
                                 />
                               </div>
                             )}
