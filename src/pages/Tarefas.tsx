@@ -36,11 +36,50 @@ const priorityColors: Record<string, string> = {
   low: 'text-priority-low', medium: 'text-priority-medium', high: 'text-priority-high', critical: 'text-priority-critical',
 };
 
+function AssigneesStack({ owner, collaborators, max = 3 }: { owner: any; collaborators: any[]; max?: number }) {
+  const extras = collaborators.filter((c) => c && c.id !== owner?.id);
+  const visible = extras.slice(0, max);
+  const overflow = extras.length - visible.length;
+  const initials = (n: string) => (n || '?').split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+  return (
+    <div className="flex items-center -space-x-1.5">
+      {owner && (
+        <div
+          title={`Responsável: ${owner.name}`}
+          className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[9px] font-semibold text-primary-foreground ring-2 ring-background"
+        >
+          {initials(owner.name)}
+        </div>
+      )}
+      {visible.map((c) => (
+        <div
+          key={c.id}
+          title={c.name}
+          className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[9px] font-semibold text-foreground ring-2 ring-background"
+        >
+          {initials(c.name)}
+        </div>
+      ))}
+      {overflow > 0 && (
+        <div
+          title={extras.slice(max).map((c) => c.name).join(', ')}
+          className="flex h-5 min-w-5 px-1 items-center justify-center rounded-full bg-muted text-[9px] font-semibold text-muted-foreground ring-2 ring-background"
+        >
+          +{overflow}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TaskCard({ task, profiles, projects, isDragging, onClick, blockedByDeps }: {
   task: any; profiles: any[]; projects: any[]; isDragging?: boolean; onClick?: () => void; blockedByDeps?: boolean;
 }) {
   const owner = profiles.find(p => p.id === task.owner_id);
   const project = projects.find(p => p.id === task.project_id);
+  const collaborators = (task.collaborator_ids || [])
+    .map((id: string) => profiles.find((p) => p.id === id))
+    .filter(Boolean);
 
   return (
     <Card onClick={onClick} className={`cursor-grab active:cursor-grabbing transition-shadow border border-border/60 ${isDragging ? 'shadow-lg ring-2 ring-primary/20 rotate-1' : 'hover:shadow-md'} ${blockedByDeps ? 'border-destructive/40' : ''}`}>
@@ -66,10 +105,8 @@ function TaskCard({ task, profiles, projects, isDragging, onClick, blockedByDeps
               </span>
             )}
           </div>
-          {owner && (
-            <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[9px] font-semibold text-primary">
-              {owner.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2)}
-            </div>
+          {(owner || collaborators.length > 0) && (
+            <AssigneesStack owner={owner} collaborators={collaborators} />
           )}
         </div>
       </CardContent>
