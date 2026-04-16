@@ -1,9 +1,10 @@
 import { useState, useMemo } from 'react';
-import { Plus, Trash2, User, CalendarDays, ChevronRight, ChevronDown } from 'lucide-react';
+import { Plus, Trash2, User, CalendarDays, ChevronRight, ChevronDown, Users, X } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useSquadMembers } from '@/hooks/use-supabase-data';
 import { supabase } from '@/integrations/supabase/client';
@@ -123,6 +124,36 @@ function ChecklistItem({
       assigned_to: item.assigned_to || null,
       due_date: date,
     });
+  };
+
+  const collaboratorIds: string[] = item.collaborator_ids || [];
+
+  const toggleCollaborator = (profileId: string) => {
+    const next = collaboratorIds.includes(profileId)
+      ? collaboratorIds.filter(id => id !== profileId)
+      : [...collaboratorIds, profileId];
+    upsertCheckItem.mutate({
+      id: item.id,
+      task_id: task.id,
+      text: item.text,
+      is_done: item.is_done,
+      assigned_to: item.assigned_to || null,
+      due_date: item.due_date || null,
+      collaborator_ids: next,
+    } as any);
+    // Notify newly added collaborator
+    if (!collaboratorIds.includes(profileId)) {
+      const ap = profiles.find((p: any) => p.id === profileId);
+      if (ap) {
+        supabase.from('notifications').insert({
+          user_id: ap.user_id,
+          type: 'checklist_collaborator',
+          title: 'Você foi adicionado a um item',
+          body: `Adicionado como colaborador no item "${item.text}" da tarefa "${task.title}"`,
+          link_url: '/tarefas',
+        }).then(() => {});
+      }
+    }
   };
 
   return (
