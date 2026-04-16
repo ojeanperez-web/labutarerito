@@ -308,7 +308,8 @@ function TaskCard({ task, profiles, projects, isDragging, onClick, blockedByDeps
 }
 
 export default function Tarefas() {
-  const { profile } = useAuth();
+  const { profile, role } = useAuth();
+  const canMarkNA = role === 'DIRECTOR' || role === 'MANAGER' || role === 'COORDINATOR';
   const { data: tasks = [], isLoading } = useTasks();
   const { data: projects = [] } = useProjects();
   const { data: profiles = [] } = useProfiles();
@@ -401,6 +402,11 @@ export default function Tarefas() {
 
   const handleAssigneesUpdate = (taskId: string, patch: { owner_id?: string | null; collaborator_ids?: string[] }) => {
     updateTask.mutate({ id: taskId, ...patch } as any);
+  };
+
+  const handleToggleNA = (taskId: string, next: boolean) => {
+    updateTask.mutate({ id: taskId, is_na: next } as any);
+    toast({ title: next ? 'Marcada como N/A' : 'Tarefa reativada', description: next ? 'Esta tarefa não conta no progresso da etapa.' : undefined });
   };
 
   const handleTaskCreated = (taskData: Task) => {
