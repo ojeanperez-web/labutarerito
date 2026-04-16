@@ -304,6 +304,17 @@ export default function Obras() {
                 </div>
                 <div><Label>Orçamento (R$)</Label><Input type="number" placeholder="0" value={form.budget} onChange={e => setForm(f => ({ ...f, budget: e.target.value }))} /></div>
                 <div><Label>Descrição</Label><Textarea placeholder="Detalhes do projeto..." rows={3} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></div>
+
+                <div className="rounded-md border p-3 bg-muted/30 space-y-3">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Equipe inicial</p>
+                  <TeamScopeSelector
+                    selectedProfileIds={teamProfileIds}
+                    selectedSquadIds={teamSquadIds}
+                    onChangeProfiles={setTeamProfileIds}
+                    onChangeSquads={setTeamSquadIds}
+                  />
+                </div>
+
                 <Button className="w-full" onClick={handleCreate} disabled={createProject.isPending}>
                   {createProject.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Criar Obra
