@@ -856,6 +856,7 @@ export type Database = {
           due_date: string | null
           id: string
           is_done: boolean | null
+          is_na: boolean
           parent_id: string | null
           sort_order: number
           task_id: string
@@ -869,6 +870,7 @@ export type Database = {
           due_date?: string | null
           id?: string
           is_done?: boolean | null
+          is_na?: boolean
           parent_id?: string | null
           sort_order?: number
           task_id: string
@@ -882,6 +884,7 @@ export type Database = {
           due_date?: string | null
           id?: string
           is_done?: boolean | null
+          is_na?: boolean
           parent_id?: string | null
           sort_order?: number
           task_id?: string
@@ -1116,6 +1119,7 @@ export type Database = {
           estimate_minutes: number | null
           first_progress_at: string | null
           id: string
+          is_na: boolean
           org_id: string
           owner_id: string | null
           phase_id: string | null
@@ -1140,6 +1144,7 @@ export type Database = {
           estimate_minutes?: number | null
           first_progress_at?: string | null
           id?: string
+          is_na?: boolean
           org_id?: string
           owner_id?: string | null
           phase_id?: string | null
@@ -1164,6 +1169,7 @@ export type Database = {
           estimate_minutes?: number | null
           first_progress_at?: string | null
           id?: string
+          is_na?: boolean
           org_id?: string
           owner_id?: string | null
           phase_id?: string | null
