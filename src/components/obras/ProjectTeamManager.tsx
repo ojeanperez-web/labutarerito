@@ -30,7 +30,7 @@ function useAllUserRoles() {
 }
 
 export default function ProjectTeamManager({ projectId }: Props) {
-  const { role } = useAuth();
+  const { role, user, profile } = useAuth();
   const { toast } = useToast();
 
   const { data: profiles = [] } = useProfiles();
@@ -51,6 +51,7 @@ export default function ProjectTeamManager({ projectId }: Props) {
   const [squadSelect, setSquadSelect] = useState<string>('');
 
   const canManage = role === 'DIRECTOR' || role === 'MANAGER' || role === 'COORDINATOR';
+  const isCoordinatorOnly = role === 'COORDINATOR';
 
   const profileById = useMemo(() => {
     const map = new Map<string, any>();
@@ -70,7 +71,37 @@ export default function ProjectTeamManager({ projectId }: Props) {
     return map;
   }, [squads]);
 
-  // Eligible profiles: NOT yet member, with role COORDINATOR / MANAGER / COLLABORATOR
+  // Squads que o coordenador atual participa OU coordena
+  const coordinatorSquadIds = useMemo(() => {
+    if (!isCoordinatorOnly || !user) return new Set<string>();
+    const ids = new Set<string>();
+    (squadMembers as any[])
+      .filter((sm) => sm.user_id === user.id)
+      .forEach((sm) => ids.add(sm.squad_id));
+    if (profile) {
+      (squads as any[])
+        .filter((s) => s.manager_id === profile.id)
+        .forEach((s) => ids.add(s.id));
+    }
+    return ids;
+  }, [isCoordinatorOnly, user, profile, squadMembers, squads]);
+
+  // user_ids alcançáveis (membros desses squads + subordinados diretos via profiles.manager_id)
+  const reachableUserIds = useMemo(() => {
+    if (!isCoordinatorOnly) return null; // null = sem restrição
+    const ids = new Set<string>();
+    (squadMembers as any[])
+      .filter((sm) => coordinatorSquadIds.has(sm.squad_id))
+      .forEach((sm) => ids.add(sm.user_id));
+    if (profile) {
+      (profiles as any[])
+        .filter((p) => p.manager_id === profile.id)
+        .forEach((p) => ids.add(p.user_id));
+    }
+    return ids;
+  }, [isCoordinatorOnly, coordinatorSquadIds, squadMembers, profile, profiles]);
+
+  // Eligible profiles
   const memberProfileIds = new Set((members as any[]).map((m) => m.profile_id));
   const eligibleProfiles = (profiles as any[])
     .filter((p) => !memberProfileIds.has(p.id))
@@ -78,12 +109,20 @@ export default function ProjectTeamManager({ projectId }: Props) {
       const r = roleByUserId.get(p.user_id);
       return r === 'COORDINATOR' || r === 'MANAGER' || r === 'COLLABORATOR';
     })
+    .filter((p) => {
+      if (!reachableUserIds) return true;
+      return reachableUserIds.has(p.user_id);
+    })
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  // Eligible squads: not yet linked
+  // Eligible squads
   const linkedSquadIds = new Set((linkedSquads as any[]).map((s) => s.squad_id));
   const eligibleSquads = (squads as any[])
     .filter((s) => !linkedSquadIds.has(s.id))
+    .filter((s) => {
+      if (!isCoordinatorOnly) return true;
+      return coordinatorSquadIds.has(s.id);
+    })
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const handleAddMember = async () => {
