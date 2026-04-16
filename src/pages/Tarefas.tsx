@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { LayoutGrid, List, GanttChart, Plus, Filter, X, AlertTriangle, Loader2, Link2, ArrowUpDown } from 'lucide-react';
+import { LayoutGrid, List, GanttChart, Plus, Filter, X, AlertTriangle, Loader2, Link2, ArrowUpDown, CalendarIcon } from 'lucide-react';
 import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-pangea/dnd';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { cn } from '@/lib/utils';
 import { useTasks, useUpdateTask, useCreateTask, useCreateStatusEvent, useProjects, useProfiles, useAllProjectPhases, useTaskDependencies } from '@/hooks/use-supabase-data';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRito } from '@/contexts/RitoContext';
