@@ -338,6 +338,13 @@ export default function Tarefas() {
   const hasFilters = filterProject !== 'all' || filterPriority !== 'all' || filterOwner !== 'all' || filterPhase !== 'all';
   const clearFilters = () => { setFilterProject('all'); setFilterPriority('all'); setFilterOwner('all'); setFilterPhase('all'); };
 
+  // Coordenadores/Colaboradores: só listar projetos que possuem tarefas visíveis ao usuário
+  const visibleProjects = useMemo(() => {
+    if (role === 'DIRECTOR' || role === 'MANAGER') return projects;
+    const ids = new Set((tasks as any[]).map((t) => t.project_id).filter(Boolean));
+    return (projects as any[]).filter((p) => ids.has(p.id));
+  }, [projects, tasks, role]);
+
   const filteredTasks = useMemo(() => {
     return tasks.filter((t: any) => {
       if (filterProject !== 'all' && t.project_id !== filterProject) return false;
@@ -524,7 +531,7 @@ export default function Tarefas() {
           <SelectTrigger className="h-8 w-[150px] text-xs"><SelectValue placeholder="Projeto" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todos projetos</SelectItem>
-            {projects.map((p: any) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+            {visibleProjects.map((p: any) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={filterPriority} onValueChange={setFilterPriority}>
