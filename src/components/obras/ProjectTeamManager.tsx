@@ -33,6 +33,7 @@ export default function ProjectTeamManager({ projectId }: Props) {
   const { role } = useAuth();
   const { toast } = useToast();
 
+  const { user, profile } = useAuth();
   const { data: profiles = [] } = useProfiles();
   const { data: squads = [] } = useSquads();
   const { data: squadMembers = [] } = useSquadMembers();
