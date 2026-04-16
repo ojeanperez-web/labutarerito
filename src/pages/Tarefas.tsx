@@ -102,6 +102,7 @@ export default function Tarefas() {
   const [filterPriority, setFilterPriority] = useState<string>('all');
   const [filterOwner, setFilterOwner] = useState<string>('all');
   const [filterPhase, setFilterPhase] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<string>('created_desc');
 
   const hasFilters = filterProject !== 'all' || filterPriority !== 'all' || filterOwner !== 'all' || filterPhase !== 'all';
   const clearFilters = () => { setFilterProject('all'); setFilterPriority('all'); setFilterOwner('all'); setFilterPhase('all'); };
@@ -115,6 +116,49 @@ export default function Tarefas() {
       return true;
     });
   }, [tasks, filterProject, filterPriority, filterOwner, filterPhase]);
+
+  const sortedTasks = useMemo(() => {
+    const arr = [...filteredTasks];
+    const farFuture = 8640000000000000;
+    const numFromTitle = (t: string) => {
+      const m = (t || '').match(/\d+(\.\d+)?/);
+      return m ? parseFloat(m[0]) : NaN;
+    };
+    arr.sort((a: any, b: any) => {
+      switch (sortBy) {
+        case 'title_asc': return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+        case 'title_desc': return (b.title || '').localeCompare(a.title || '', 'pt-BR');
+        case 'created_desc': return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        case 'created_asc': return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+        case 'due_asc': {
+          const da = a.due_date ? new Date(a.due_date).getTime() : farFuture;
+          const db = b.due_date ? new Date(b.due_date).getTime() : farFuture;
+          return da - db;
+        }
+        case 'due_desc': {
+          const da = a.due_date ? new Date(a.due_date).getTime() : -farFuture;
+          const db = b.due_date ? new Date(b.due_date).getTime() : -farFuture;
+          return db - da;
+        }
+        case 'num_asc': {
+          const na = numFromTitle(a.title); const nb = numFromTitle(b.title);
+          if (isNaN(na) && isNaN(nb)) return 0;
+          if (isNaN(na)) return 1;
+          if (isNaN(nb)) return -1;
+          return na - nb;
+        }
+        case 'num_desc': {
+          const na = numFromTitle(a.title); const nb = numFromTitle(b.title);
+          if (isNaN(na) && isNaN(nb)) return 0;
+          if (isNaN(na)) return 1;
+          if (isNaN(nb)) return -1;
+          return nb - na;
+        }
+        default: return 0;
+      }
+    });
+    return arr;
+  }, [filteredTasks, sortBy]);
 
   const taskOwnerIds = [...new Set(tasks.map((t: any) => t.owner_id).filter(Boolean))];
 
