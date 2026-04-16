@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Plus, Trash2, User, CalendarDays, ChevronRight, ChevronDown, Users, X } from 'lucide-react';
+import { Plus, Trash2, User, CalendarDays, ChevronRight, ChevronDown, Users, X, Ban } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -7,7 +7,9 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useSquadMembers } from '@/hooks/use-supabase-data';
+import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
+import { cn } from '@/lib/utils';
 
 interface Props {
   task: any;
@@ -65,7 +67,7 @@ function countRecursive(nodes: any[]): { done: number; total: number } {
 }
 
 function ChecklistItem({
-  item, depth, profiles, assignableProfiles, task, upsertCheckItem, toggleCheck, removeCheckItem, updateCheckItemText,
+  item, depth, profiles, assignableProfiles, task, upsertCheckItem, toggleCheck, removeCheckItem, updateCheckItemText, canMarkNA,
 }: {
   item: any;
   depth: number;
@@ -76,9 +78,11 @@ function ChecklistItem({
   toggleCheck: (item: any) => void;
   removeCheckItem: (item: any) => void;
   updateCheckItemText: (item: any, text: string) => void;
+  canMarkNA: boolean;
 }) {
   const [expanded, setExpanded] = useState(true);
   const hasChildren = item._children && item._children.length > 0;
+  const isNA = !!item.is_na;
 
   const childStats = useMemo(() => {
     if (!hasChildren) return null;
@@ -156,10 +160,26 @@ function ChecklistItem({
     }
   };
 
+  const handleToggleNA = () => {
+    upsertCheckItem.mutate({
+      id: item.id,
+      task_id: task.id,
+      text: item.text,
+      is_done: item.is_done,
+      assigned_to: item.assigned_to || null,
+      due_date: item.due_date || null,
+      collaborator_ids: collaboratorIds,
+      is_na: !isNA,
+    } as any);
+  };
+
   return (
     <div>
       <div
-        className="flex items-start gap-2 p-2 rounded-md hover:bg-muted/50 group"
+        className={cn(
+          'flex items-start gap-2 p-2 rounded-md hover:bg-muted/50 group',
+          isNA && 'opacity-60 bg-muted/30',
+        )}
         style={{ paddingLeft: `${depth * 20 + 8}px` }}
       >
         {hasChildren ? (
@@ -170,7 +190,12 @@ function ChecklistItem({
             {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
           </button>
         ) : (
-          <Checkbox checked={item.is_done ?? false} onCheckedChange={() => toggleCheck(item)} className="mt-0.5" />
+          <Checkbox
+            checked={item.is_done ?? false}
+            onCheckedChange={() => toggleCheck(item)}
+            className="mt-0.5"
+            disabled={isNA}
+          />
         )}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
@@ -178,8 +203,14 @@ function ChecklistItem({
               type="text"
               value={item.text}
               onChange={e => updateCheckItemText(item, e.target.value)}
-              className={`text-sm w-full bg-transparent outline-none border-b border-transparent focus:border-primary/30 transition-colors ${item.is_done ? 'line-through text-muted-foreground' : ''} ${hasChildren ? 'font-medium' : ''}`}
+              disabled={isNA}
+              className={cn(
+                'text-sm w-full bg-transparent outline-none border-b border-transparent focus:border-primary/30 transition-colors',
+                (item.is_done || isNA) && 'line-through text-muted-foreground',
+                hasChildren && 'font-medium',
+              )}
             />
+            {isNA && <Badge variant="outline" className="text-[9px] h-4 px-1 shrink-0">N/A</Badge>}
             {hasChildren && childStats && (
               <span className="text-[10px] text-muted-foreground whitespace-nowrap">
                 {childStats.done}/{childStats.total}
@@ -305,12 +336,26 @@ function ChecklistItem({
             <Progress value={(childStats.done / childStats.total) * 100} className="h-1 mt-1" />
           )}
         </div>
-        <button
-          onClick={() => removeCheckItem(item)}
-          className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive mt-0.5"
-        >
-          <Trash2 className="h-3 w-3" />
-        </button>
+        <div className="flex items-center gap-1 mt-0.5">
+          {canMarkNA && (
+            <button
+              onClick={handleToggleNA}
+              title={isNA ? 'Reativar item' : 'Marcar como Não se aplica'}
+              className={cn(
+                'transition-opacity',
+                isNA ? 'text-primary opacity-100' : 'opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Ban className="h-3 w-3" />
+            </button>
+          )}
+          <button
+            onClick={() => removeCheckItem(item)}
+            className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
+          >
+            <Trash2 className="h-3 w-3" />
+          </button>
+        </div>
       </div>
       {expanded && hasChildren && item._children.map((child: any) => (
         <ChecklistItem
@@ -324,6 +369,7 @@ function ChecklistItem({
           toggleCheck={toggleCheck}
           removeCheckItem={removeCheckItem}
           updateCheckItemText={updateCheckItemText}
+          canMarkNA={canMarkNA}
         />
       ))}
     </div>
@@ -336,6 +382,8 @@ export function ChecklistSection({
   newCheckItem, setNewCheckItem, addCheckItem,
 }: Props) {
   const { data: squadMembers = [] } = useSquadMembers();
+  const { role } = useAuth();
+  const canMarkNA = role === 'DIRECTOR' || role === 'MANAGER' || role === 'COORDINATOR';
 
   const taskSquadIds = task.squad_id ? [task.squad_id] : [];
   const relevantMemberUserIds = squadMembers
@@ -371,6 +419,7 @@ export function ChecklistSection({
             toggleCheck={toggleCheck}
             removeCheckItem={removeCheckItem}
             updateCheckItemText={updateCheckItemText}
+            canMarkNA={canMarkNA}
           />
         ))}
       </div>

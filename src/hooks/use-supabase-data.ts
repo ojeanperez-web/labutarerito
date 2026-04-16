@@ -180,7 +180,7 @@ export function useChecklistItems(taskId: string | undefined) {
 export function useUpsertChecklistItem() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (item: { id?: string; task_id: string; text: string; is_done?: boolean; assigned_to?: string | null; due_date?: string | null; parent_id?: string | null; sort_order?: number; wbs_code?: string | null; collaborator_ids?: string[] }) => {
+    mutationFn: async (item: { id?: string; task_id: string; text: string; is_done?: boolean; assigned_to?: string | null; due_date?: string | null; parent_id?: string | null; sort_order?: number; wbs_code?: string | null; collaborator_ids?: string[]; is_na?: boolean }) => {
       const { data, error } = await supabase
         .from('task_checklist_items')
         .upsert(item as any)

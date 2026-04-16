@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { LayoutGrid, List, GanttChart, Plus, Filter, X, AlertTriangle, Loader2, Link2, ArrowUpDown, CalendarIcon, Check, UserPlus } from 'lucide-react';
+import { LayoutGrid, List, GanttChart, Plus, Filter, X, AlertTriangle, Loader2, Link2, ArrowUpDown, CalendarIcon, Check, UserPlus, Ban } from 'lucide-react';
 import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-pangea/dnd';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -244,21 +244,35 @@ function QuickDueDate({ task, onChange }: { task: any; onChange: (iso: string | 
   );
 }
 
-function TaskCard({ task, profiles, projects, isDragging, onClick, blockedByDeps, onDueDateChange, onAssigneesUpdate }: {
+function TaskCard({ task, profiles, projects, isDragging, onClick, blockedByDeps, onDueDateChange, onAssigneesUpdate, canMarkNA, onToggleNA }: {
   task: any; profiles: any[]; projects: any[]; isDragging?: boolean; onClick?: () => void; blockedByDeps?: boolean;
   onDueDateChange: (taskId: string, iso: string | null) => void;
   onAssigneesUpdate: (taskId: string, patch: { owner_id?: string | null; collaborator_ids?: string[] }) => void;
+  canMarkNA?: boolean;
+  onToggleNA?: (taskId: string, next: boolean) => void;
 }) {
   const project = projects.find(p => p.id === task.project_id);
+  const isNA = !!task.is_na;
 
   return (
-    <Card onClick={onClick} className={`cursor-grab active:cursor-grabbing transition-shadow border border-border/60 ${isDragging ? 'shadow-lg ring-2 ring-primary/20 rotate-1' : 'hover:shadow-md'} ${blockedByDeps ? 'border-destructive/40' : ''}`}>
+    <Card
+      onClick={onClick}
+      className={cn(
+        'cursor-grab active:cursor-grabbing transition-shadow border border-border/60',
+        isDragging ? 'shadow-lg ring-2 ring-primary/20 rotate-1' : 'hover:shadow-md',
+        blockedByDeps && !isNA ? 'border-destructive/40' : '',
+        isNA && 'opacity-60 bg-muted/40 border-dashed',
+      )}
+    >
       <CardContent className="p-3 space-y-2">
         {project && (
-          <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-wide">{project.name}</p>
+          <p className={cn('text-[10px] font-medium uppercase tracking-wide', isNA ? 'text-muted-foreground/60 line-through' : 'text-muted-foreground')}>{project.name}</p>
         )}
-        <p className="text-sm font-medium leading-snug">{task.title}</p>
-        {blockedByDeps && (
+        <div className="flex items-start justify-between gap-2">
+          <p className={cn('text-sm font-medium leading-snug flex-1', isNA && 'line-through text-muted-foreground')}>{task.title}</p>
+          {isNA && <Badge variant="outline" className="text-[9px] h-4 px-1 shrink-0">N/A</Badge>}
+        </div>
+        {blockedByDeps && !isNA && (
           <div className="flex items-center gap-1 text-[10px] text-destructive font-medium">
             <Link2 className="h-3 w-3" />
             Aguardando pré-requisitos
@@ -266,12 +280,27 @@ function TaskCard({ task, profiles, projects, isDragging, onClick, blockedByDeps
         )}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
-            <span className={`text-xs font-semibold ${priorityColors[task.priority]}`}>
+            <span className={cn('text-xs font-semibold', priorityColors[task.priority], isNA && 'opacity-50')}>
               {task.priority === 'critical' ? '🔴' : task.priority === 'high' ? '●' : task.priority === 'medium' ? '◑' : '○'}
             </span>
             <QuickDueDate task={task} onChange={(iso) => onDueDateChange(task.id, iso)} />
           </div>
-          <QuickAssignees task={task} profiles={profiles} onUpdate={onAssigneesUpdate} />
+          <div className="flex items-center gap-1">
+            <QuickAssignees task={task} profiles={profiles} onUpdate={onAssigneesUpdate} />
+            {canMarkNA && onToggleNA && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onToggleNA(task.id, !isNA); }}
+                title={isNA ? 'Reativar tarefa' : 'Marcar como Não se aplica'}
+                className={cn(
+                  'inline-flex items-center justify-center h-5 w-5 rounded transition-colors',
+                  isNA ? 'text-primary hover:bg-primary/10' : 'text-muted-foreground/60 hover:text-foreground hover:bg-muted',
+                )}
+              >
+                <Ban className="h-3 w-3" />
+              </button>
+            )}
+          </div>
         </div>
       </CardContent>
     </Card>
@@ -279,7 +308,8 @@ function TaskCard({ task, profiles, projects, isDragging, onClick, blockedByDeps
 }
 
 export default function Tarefas() {
-  const { profile } = useAuth();
+  const { profile, role } = useAuth();
+  const canMarkNA = role === 'DIRECTOR' || role === 'MANAGER' || role === 'COORDINATOR';
   const { data: tasks = [], isLoading } = useTasks();
   const { data: projects = [] } = useProjects();
   const { data: profiles = [] } = useProfiles();
@@ -372,6 +402,11 @@ export default function Tarefas() {
 
   const handleAssigneesUpdate = (taskId: string, patch: { owner_id?: string | null; collaborator_ids?: string[] }) => {
     updateTask.mutate({ id: taskId, ...patch } as any);
+  };
+
+  const handleToggleNA = (taskId: string, next: boolean) => {
+    updateTask.mutate({ id: taskId, is_na: next } as any);
+    toast({ title: next ? 'Marcada como N/A' : 'Tarefa reativada', description: next ? 'Esta tarefa não conta no progresso da etapa.' : undefined });
   };
 
   const handleTaskCreated = (taskData: Task) => {
@@ -583,6 +618,8 @@ export default function Tarefas() {
                                   })}
                                   onDueDateChange={handleQuickDueDate}
                                   onAssigneesUpdate={handleAssigneesUpdate}
+                                  canMarkNA={canMarkNA}
+                                  onToggleNA={handleToggleNA}
                                 />
                               </div>
                             )}
@@ -610,14 +647,28 @@ export default function Tarefas() {
                 <th className="text-left p-3 font-medium text-muted-foreground">Prioridade</th>
                 <th className="text-left p-3 font-medium text-muted-foreground">Responsável</th>
                 <th className="text-left p-3 font-medium text-muted-foreground">Prazo</th>
+                <th className="text-left p-3 font-medium text-muted-foreground w-20">Ações</th>
               </tr>
             </thead>
             <tbody>
               {sortedTasks.map((task: any) => {
                 const owner = profiles.find((p: any) => p.id === task.owner_id);
+                const isNA = !!task.is_na;
                 return (
-                  <tr key={task.id} className="border-b hover:bg-muted/30 cursor-pointer transition-colors" onClick={() => openTask(task)}>
-                    <td className="p-3 font-medium">{task.title}</td>
+                  <tr
+                    key={task.id}
+                    className={cn(
+                      'border-b hover:bg-muted/30 cursor-pointer transition-colors',
+                      isNA && 'opacity-60 bg-muted/20',
+                    )}
+                    onClick={() => openTask(task)}
+                  >
+                    <td className={cn('p-3 font-medium', isNA && 'line-through text-muted-foreground')}>
+                      <span className="inline-flex items-center gap-2">
+                        {task.title}
+                        {isNA && <Badge variant="outline" className="text-[9px] h-4 px-1">N/A</Badge>}
+                      </span>
+                    </td>
                     <td className="p-3"><Badge variant="secondary" className="text-[10px]">{task.status}</Badge></td>
                     <td className="p-3"><span className={`text-xs font-semibold ${priorityColors[task.priority]}`}>{task.priority}</span></td>
                     <td className="p-3">
@@ -627,6 +678,22 @@ export default function Tarefas() {
                       </div>
                     </td>
                     <td className="p-3 text-muted-foreground">{task.due_date ? new Date(task.due_date).toLocaleDateString('pt-BR') : '—'}</td>
+                    <td className="p-3" onClick={(e) => e.stopPropagation()}>
+                      {canMarkNA && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleNA(task.id, !isNA)}
+                          title={isNA ? 'Reativar' : 'Marcar como N/A'}
+                          className={cn(
+                            'inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] transition-colors',
+                            isNA ? 'text-primary hover:bg-primary/10' : 'text-muted-foreground/70 hover:text-foreground hover:bg-muted',
+                          )}
+                        >
+                          <Ban className="h-3 w-3" />
+                          {isNA ? 'Reativar' : 'N/A'}
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 );
               })}
