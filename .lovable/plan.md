@@ -1,40 +1,30 @@
+O usuário quer adicionar opções de ordenação na página de Tarefas (`/tarefas`).
 
+**Onde adicionar**: Junto à barra de filtros existente em `src/pages/Tarefas.tsx` (linha ~225, área dos selects de Projeto/Prioridade/Responsável/Etapa).
 
-## Tela de Gerenciamento de Usuários (Master/Diretor)
+**Opções de ordenação**:
 
-### O que será construido
+- A-Z (título crescente)
+- Z-A (título decrescente)  
+- Data de criação (mais recente primeiro)
+- Data de criação (mais antiga primeiro)
+- Prazo previsto (mais próximo primeiro)
+- Prazo previsto (mais distante primeiro)
+- Numerais crescente
+- numerais decrescente
 
-Nova aba **"Usuários"** na página Configurações, visível apenas para `DIRECTOR`. Permite:
-- **Listar** todos os usuários com nome, email, role e squad
-- **Criar** novos usuários (email + senha + role)
-- **Editar role** de qualquer usuário
-- **Deletar** usuários (remove profile, role e auth)
+**Aplicação**:
 
-### Onde aparece
+- Ordenação aplicada sobre `filteredTasks` via `useMemo` adicional (`sortedTasks`).
+- Funciona nas três views: Board (Kanban), Lista e Timeline — em cada uma, usar `sortedTasks` ao invés de `filteredTasks`.
+- No Board, a ordenação define a ordem dos cards dentro de cada coluna de status.
 
-Nova aba no `Configuracoes.tsx` ao lado de "Geral" e "Equipes".
+**Implementação**:
 
-### Arquivos afetados
+1. Adicionar estado `sortBy` com default `'created_desc'`.
+2. Adicionar `<Select>` ao lado dos demais filtros, com ícone `ArrowUpDown`.
+3. Criar `sortedTasks` via `useMemo` com função de comparação por critério.
+4. Tarefas sem `due_date` vão para o final ao ordenar por prazo.
+5. Substituir uso de `filteredTasks` por `sortedTasks` nos três views (`getTasksForColumn`, tabela da lista, e props do `TaskTimeline`).
 
-| Arquivo | Ação |
-|---------|------|
-| `src/components/settings/UserManagement.tsx` | Criar — componente completo de CRUD de usuários |
-| `supabase/functions/manage-users/index.ts` | Criar — edge function para criar e deletar usuários via Admin API (requer service role key) |
-| `src/pages/Configuracoes.tsx` | Editar — adicionar aba "Usuários" para DIRECTOR |
-
-### Detalhes tecnicos
-
-**Por que uma edge function?**
-Criar e deletar usuários requer `supabase.auth.admin` (service role key), que nunca deve estar no client. A edge function `manage-users` expõe dois endpoints:
-- `POST /manage-users` com `action: "create"` — cria usuário com `auth.admin.createUser` + insere role
-- `POST /manage-users` com `action: "delete"` — deleta usuário com `auth.admin.deleteUserById`
-
-A edge function valida que o chamador tem role `DIRECTOR` antes de executar.
-
-**Componente UserManagement.tsx:**
-- Tabela com todos os profiles + roles (join client-side com `useProfiles` e query de `user_roles`)
-- Botão "Novo Usuário" abre dialog com campos: nome, email, senha, role
-- Cada linha tem dropdown para alterar role (usa `updateUserRole` mutation existente no TeamManagement)
-- Botão de deletar com confirmação (chama edge function)
-- Busca/filtro por nome ou email
-
+**Arquivo afetado**: `src/pages/Tarefas.tsx` (único arquivo).
