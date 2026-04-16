@@ -119,6 +119,7 @@ export function useRemoveProjectSquad() {
     },
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ['project-squads', vars.project_id] });
+      qc.invalidateQueries({ queryKey: ['all-project-squads'] });
       qc.invalidateQueries({ queryKey: ['projects'] });
     },
   });
