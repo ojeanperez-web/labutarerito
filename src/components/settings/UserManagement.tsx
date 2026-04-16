@@ -223,15 +223,22 @@ export default function UserManagement() {
                       )}
                     </TableCell>
                     <TableCell className="flex gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8"
-                        onClick={() => setEditTarget({ userId: user.user_id, name: user.name, email: user.email })}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      {isDirector && (
+                      {(() => {
+                        const isProtected = user.role === 'DIRECTOR' || user.role === 'MANAGER';
+                        const isSelf = user.user_id === currentProfile?.user_id;
+                        const canEdit = isDirector || isSelf || (isCoordinator && !isProtected);
+                        return canEdit ? (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => setEditTarget({ userId: user.user_id, name: user.name, email: user.email })}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                        ) : null;
+                      })()}
+                      {isDirector && user.user_id !== currentProfile?.user_id && (
                         <Button
                           variant="ghost"
                           size="icon"
