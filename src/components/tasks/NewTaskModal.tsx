@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Plus, Calendar, User, Target, Flag } from 'lucide-react';
+import { Plus, Calendar, User, Target, Flag, Users, X } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Badge } from '@/components/ui/badge';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog';
@@ -42,6 +44,7 @@ export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus 
   const [dueDate, setDueDate] = useState('');
   const [projectId, setProjectId] = useState('');
   const [ownerId, setOwnerId] = useState('');
+  const [collaboratorIds, setCollaboratorIds] = useState<string[]>([]);
 
   // Apply template data when it changes
   const [lastTemplate, setLastTemplate] = useState<TaskTemplateData | null>(null);
@@ -62,7 +65,17 @@ export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus 
     setPriority('medium'); setDueDate('');
     setProjectId(projects[0]?.id || '');
     setOwnerId(profile?.id || '');
+    setCollaboratorIds([]);
   };
+
+  const toggleCollaborator = (id: string) => {
+    setCollaboratorIds(prev =>
+      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+    );
+  };
+
+  const getInitials = (name: string) =>
+    name?.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase() || '?';
 
   const handleSubmit = () => {
     if (!title.trim()) {
@@ -85,7 +98,7 @@ export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus 
       project_id: projectId,
       created_by: profile?.id || '',
       owner_id: ownerId || profile?.id || '',
-      collaborator_ids: [],
+      collaborator_ids: collaboratorIds.filter(id => id !== ownerId),
       title: title.trim().slice(0, 200),
       description: description.trim().slice(0, 1000),
       purpose: purpose.trim().slice(0, 500),
@@ -170,8 +183,60 @@ export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus 
             <div className="space-y-1.5">
               <Label className="flex items-center gap-1"><Calendar className="h-3 w-3" /> Prazo *</Label>
               <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className={`h-9 text-sm ${!dueDate ? 'border-destructive' : ''}`} required />
-            </div>
           </div>
+
+          <div className="space-y-1.5">
+            <Label className="flex items-center gap-1"><Users className="h-3 w-3" /> Colaboradores</Label>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="h-9 w-full justify-start font-normal text-sm">
+                  {collaboratorIds.length === 0 ? (
+                    <span className="text-muted-foreground">Adicionar pessoas (opcional)</span>
+                  ) : (
+                    <span>{collaboratorIds.length} pessoa(s) selecionada(s)</span>
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-72 p-1 max-h-64 overflow-auto" align="start">
+                <div className="space-y-0.5">
+                  {profiles.filter((p: any) => p.id !== ownerId).map((p: any) => {
+                    const selected = collaboratorIds.includes(p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => toggleCollaborator(p.id)}
+                        className={`w-full text-left text-xs px-2 py-1.5 rounded hover:bg-muted flex items-center gap-2 ${selected ? 'bg-primary/10' : ''}`}
+                      >
+                        <span className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center text-[9px] font-semibold text-primary shrink-0">
+                          {getInitials(p.name)}
+                        </span>
+                        <span className="flex-1">{p.name}</span>
+                        {selected && <span className="text-primary">✓</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </PopoverContent>
+            </Popover>
+            {collaboratorIds.length > 0 && (
+              <div className="flex flex-wrap gap-1 mt-1.5">
+                {collaboratorIds.map(id => {
+                  const p = profiles.find((u: any) => u.id === id);
+                  if (!p) return null;
+                  return (
+                    <Badge key={id} variant="secondary" className="text-[10px] gap-1 pr-1">
+                      {p.name}
+                      <button type="button" onClick={() => toggleCollaborator(id)} className="hover:text-destructive">
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    </Badge>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
         </div>
 
         <DialogFooter>

@@ -851,6 +851,7 @@ export type Database = {
       task_checklist_items: {
         Row: {
           assigned_to: string | null
+          collaborator_ids: string[]
           created_at: string
           due_date: string | null
           id: string
@@ -863,6 +864,7 @@ export type Database = {
         }
         Insert: {
           assigned_to?: string | null
+          collaborator_ids?: string[]
           created_at?: string
           due_date?: string | null
           id?: string
@@ -875,6 +877,7 @@ export type Database = {
         }
         Update: {
           assigned_to?: string | null
+          collaborator_ids?: string[]
           created_at?: string
           due_date?: string | null
           id?: string
