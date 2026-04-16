@@ -107,14 +107,31 @@ export function useTasksByPhase(phaseId?: string) {
 
 // ─── Projects ───
 export function useProjects() {
-  return useQuery({
+  const queryClient = useQueryClient();
+  const query = useQuery({
     queryKey: ['projects'],
     queryFn: async () => {
       const { data, error } = await supabase.from('projects').select('*').order('name');
       if (error) throw error;
       return data;
     },
+    refetchOnWindowFocus: true,
+    refetchOnMount: 'always',
+    staleTime: 0,
   });
+
+  // Realtime: auto-refresh when other users insert/update/delete projects
+  useEffect(() => {
+    const channel = supabase
+      .channel('projects-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'projects' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['projects'] });
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [queryClient]);
+
+  return query;
 }
 
 // ─── Squads ───
