@@ -650,9 +650,22 @@ export default function Tarefas() {
             <tbody>
               {sortedTasks.map((task: any) => {
                 const owner = profiles.find((p: any) => p.id === task.owner_id);
+                const isNA = !!task.is_na;
                 return (
-                  <tr key={task.id} className="border-b hover:bg-muted/30 cursor-pointer transition-colors" onClick={() => openTask(task)}>
-                    <td className="p-3 font-medium">{task.title}</td>
+                  <tr
+                    key={task.id}
+                    className={cn(
+                      'border-b hover:bg-muted/30 cursor-pointer transition-colors',
+                      isNA && 'opacity-60 bg-muted/20',
+                    )}
+                    onClick={() => openTask(task)}
+                  >
+                    <td className={cn('p-3 font-medium', isNA && 'line-through text-muted-foreground')}>
+                      <span className="inline-flex items-center gap-2">
+                        {task.title}
+                        {isNA && <Badge variant="outline" className="text-[9px] h-4 px-1">N/A</Badge>}
+                      </span>
+                    </td>
                     <td className="p-3"><Badge variant="secondary" className="text-[10px]">{task.status}</Badge></td>
                     <td className="p-3"><span className={`text-xs font-semibold ${priorityColors[task.priority]}`}>{task.priority}</span></td>
                     <td className="p-3">
@@ -662,6 +675,22 @@ export default function Tarefas() {
                       </div>
                     </td>
                     <td className="p-3 text-muted-foreground">{task.due_date ? new Date(task.due_date).toLocaleDateString('pt-BR') : '—'}</td>
+                    <td className="p-3" onClick={(e) => e.stopPropagation()}>
+                      {canMarkNA && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleNA(task.id, !isNA)}
+                          title={isNA ? 'Reativar' : 'Marcar como N/A'}
+                          className={cn(
+                            'inline-flex items-center gap-1 rounded px-2 py-1 text-[10px] transition-colors',
+                            isNA ? 'text-primary hover:bg-primary/10' : 'text-muted-foreground/70 hover:text-foreground hover:bg-muted',
+                          )}
+                        >
+                          <Ban className="h-3 w-3" />
+                          {isNA ? 'Reativar' : 'N/A'}
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 );
               })}
