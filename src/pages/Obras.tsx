@@ -27,6 +27,8 @@ import ProjectTemplateModal from '@/components/obras/ProjectTemplateModal';
 import ImportTemplateToProjectModal from '@/components/obras/ImportTemplateToProjectModal';
 import PrevisionSyncModal from '@/components/obras/PrevisionSyncModal';
 import ProjectTeamManager from '@/components/obras/ProjectTeamManager';
+import TeamScopeSelector from '@/components/obras/TeamScopeSelector';
+import { useAddProjectMember, useAddProjectSquad } from '@/hooks/use-project-team';
 import { useToast } from '@/hooks/use-toast';
 import type { ProjectStatus } from '@/types';
 
@@ -119,6 +121,8 @@ export default function Obras() {
   const { data: allProjectSquads } = useAllProjectSquads();
   const createProject = useCreateProject();
   const updateProject = useUpdateProject();
+  const addMember = useAddProjectMember();
+  const addSquad = useAddProjectSquad();
   const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
@@ -131,6 +135,8 @@ export default function Obras() {
   const [importTemplateModalOpen, setImportTemplateModalOpen] = useState(false);
   const [previsionModalOpen, setPrevisionModalOpen] = useState(false);
   const [form, setForm] = useState({ name: '', address: '', client_name: '', start_date: '', end_date: '', budget: '', description: '', status: 'PLANNING' });
+  const [teamProfileIds, setTeamProfileIds] = useState<string[]>([]);
+  const [teamSquadIds, setTeamSquadIds] = useState<string[]>([]);
 
   const allProjects = (projects as any[] || []).map(p => ({
     ...p,
@@ -174,7 +180,7 @@ export default function Obras() {
   const handleCreate = async () => {
     if (!form.name.trim()) return;
     try {
-      await createProject.mutateAsync({
+      const project = await createProject.mutateAsync({
         name: form.name,
         description: form.description,
         address: form.address,
@@ -184,8 +190,24 @@ export default function Obras() {
         budget: Number(form.budget) || 0,
         status: form.status as ProjectStatus,
       });
+
+      // Vincula equipe selecionada
+      const projectId = (project as any)?.id;
+      if (projectId) {
+        await Promise.all([
+          ...teamProfileIds.map((pid) =>
+            addMember.mutateAsync({ project_id: projectId, profile_id: pid, role: 'COORDINATOR' }).catch(() => null)
+          ),
+          ...teamSquadIds.map((sid) =>
+            addSquad.mutateAsync({ project_id: projectId, squad_id: sid }).catch(() => null)
+          ),
+        ]);
+      }
+
       toast({ title: 'Obra criada com sucesso!' });
       setForm({ name: '', address: '', client_name: '', start_date: '', end_date: '', budget: '', description: '', status: 'PLANNING' });
+      setTeamProfileIds([]);
+      setTeamSquadIds([]);
       setDialogOpen(false);
     } catch (e: any) {
       toast({ title: 'Erro ao criar obra', description: e.message, variant: 'destructive' });
@@ -213,7 +235,7 @@ export default function Obras() {
             <DialogTrigger asChild>
               <Button className="gap-2"><Plus className="h-4 w-4" /> Nova Obra</Button>
             </DialogTrigger>
-          <DialogContent className="sm:max-w-lg">
+          <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader><DialogTitle>Nova Obra / Projeto</DialogTitle></DialogHeader>
 
             {dialogStep === 'choose' && (
@@ -282,6 +304,17 @@ export default function Obras() {
                 </div>
                 <div><Label>Orçamento (R$)</Label><Input type="number" placeholder="0" value={form.budget} onChange={e => setForm(f => ({ ...f, budget: e.target.value }))} /></div>
                 <div><Label>Descrição</Label><Textarea placeholder="Detalhes do projeto..." rows={3} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></div>
+
+                <div className="rounded-md border p-3 bg-muted/30 space-y-3">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Equipe inicial</p>
+                  <TeamScopeSelector
+                    selectedProfileIds={teamProfileIds}
+                    selectedSquadIds={teamSquadIds}
+                    onChangeProfiles={setTeamProfileIds}
+                    onChangeSquads={setTeamSquadIds}
+                  />
+                </div>
+
                 <Button className="w-full" onClick={handleCreate} disabled={createProject.isPending}>
                   {createProject.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Criar Obra
