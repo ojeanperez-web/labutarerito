@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from 'sonner';
 import { UserPlus, Trash2, Search, Shield, Pencil } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
 import type { Database } from '@/integrations/supabase/types';
 
 type AppRole = Database['public']['Enums']['app_role'];
@@ -33,6 +34,10 @@ const ROLE_COLORS: Record<AppRole, string> = {
 
 export default function UserManagement() {
   const queryClient = useQueryClient();
+  const { role: currentRole, profile: currentProfile } = useAuth();
+  const isDirector = currentRole === 'DIRECTOR';
+  const isCoordinator = currentRole === 'COORDINATOR';
+
   const [search, setSearch] = useState('');
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ userId: string; name: string } | null>(null);
@@ -60,7 +65,14 @@ export default function UserManagement() {
     return { ...p, role: (userRole?.role || 'COLLABORATOR') as AppRole };
   });
 
-  const filtered = usersWithRoles.filter(
+  // Coordinators only see their own subordinates (manager_id = their profile.id)
+  const scopedUsers = isDirector
+    ? usersWithRoles
+    : isCoordinator
+      ? usersWithRoles.filter((u) => u.manager_id === currentProfile?.id)
+      : [];
+
+  const filtered = scopedUsers.filter(
     (u) =>
       u.name.toLowerCase().includes(search.toLowerCase()) ||
       u.email.toLowerCase().includes(search.toLowerCase())
@@ -184,23 +196,27 @@ export default function UserManagement() {
                     <TableCell className="font-medium">{user.name}</TableCell>
                     <TableCell className="text-muted-foreground text-sm">{user.email}</TableCell>
                     <TableCell>
-                      <Select
-                        value={user.role}
-                        onValueChange={(v) =>
-                          updateRoleMutation.mutate({ userId: user.user_id, role: v as AppRole })
-                        }
-                      >
-                        <SelectTrigger className="w-[150px] h-8">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {(Object.keys(ROLE_LABELS) as AppRole[]).map((r) => (
-                            <SelectItem key={r} value={r}>
-                              {ROLE_LABELS[r]}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      {isDirector ? (
+                        <Select
+                          value={user.role}
+                          onValueChange={(v) =>
+                            updateRoleMutation.mutate({ userId: user.user_id, role: v as AppRole })
+                          }
+                        >
+                          <SelectTrigger className="w-[150px] h-8">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(Object.keys(ROLE_LABELS) as AppRole[]).map((r) => (
+                              <SelectItem key={r} value={r}>
+                                {ROLE_LABELS[r]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <Badge variant="secondary">{ROLE_LABELS[user.role]}</Badge>
+                      )}
                     </TableCell>
                     <TableCell className="flex gap-1">
                       <Button
@@ -211,14 +227,16 @@ export default function UserManagement() {
                       >
                         <Pencil className="h-4 w-4" />
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-destructive hover:text-destructive"
-                        onClick={() => setDeleteTarget({ userId: user.user_id, name: user.name })}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      {isDirector && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-destructive hover:text-destructive"
+                          onClick={() => setDeleteTarget({ userId: user.user_id, name: user.name })}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))
@@ -250,16 +268,19 @@ export default function UserManagement() {
             </div>
             <div className="space-y-2">
               <Label>Cargo</Label>
-              <Select value={newUser.role} onValueChange={(v) => setNewUser({ ...newUser, role: v as AppRole })}>
+              <Select value={newUser.role} onValueChange={(v) => setNewUser({ ...newUser, role: v as AppRole })} disabled={!isDirector}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {(Object.keys(ROLE_LABELS) as AppRole[]).map((r) => (
+                  {(isDirector ? (Object.keys(ROLE_LABELS) as AppRole[]) : (['COLLABORATOR'] as AppRole[])).map((r) => (
                     <SelectItem key={r} value={r}>{ROLE_LABELS[r]}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {!isDirector && (
+                <p className="text-[10px] text-muted-foreground">Coordenadores só podem criar Colaboradores vinculados a si.</p>
+              )}
             </div>
           </div>
           <DialogFooter>
