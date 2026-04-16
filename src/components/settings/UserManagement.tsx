@@ -114,6 +114,10 @@ export default function UserManagement() {
 
   const deleteUserMutation = useMutation({
     mutationFn: async (userId: string) => {
+      // Defense in depth: block on client even if button is shown by mistake
+      if (!isDirector) {
+        throw new Error('Apenas Diretores podem remover usuários');
+      }
       const { data, error } = await supabase.functions.invoke('manage-users', {
         body: { action: 'delete', user_id: userId },
       });
