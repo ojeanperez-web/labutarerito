@@ -160,10 +160,26 @@ function ChecklistItem({
     }
   };
 
+  const handleToggleNA = () => {
+    upsertCheckItem.mutate({
+      id: item.id,
+      task_id: task.id,
+      text: item.text,
+      is_done: item.is_done,
+      assigned_to: item.assigned_to || null,
+      due_date: item.due_date || null,
+      collaborator_ids: collaboratorIds,
+      is_na: !isNA,
+    } as any);
+  };
+
   return (
     <div>
       <div
-        className="flex items-start gap-2 p-2 rounded-md hover:bg-muted/50 group"
+        className={cn(
+          'flex items-start gap-2 p-2 rounded-md hover:bg-muted/50 group',
+          isNA && 'opacity-60 bg-muted/30',
+        )}
         style={{ paddingLeft: `${depth * 20 + 8}px` }}
       >
         {hasChildren ? (
@@ -174,7 +190,12 @@ function ChecklistItem({
             {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
           </button>
         ) : (
-          <Checkbox checked={item.is_done ?? false} onCheckedChange={() => toggleCheck(item)} className="mt-0.5" />
+          <Checkbox
+            checked={item.is_done ?? false}
+            onCheckedChange={() => toggleCheck(item)}
+            className="mt-0.5"
+            disabled={isNA}
+          />
         )}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
@@ -182,8 +203,14 @@ function ChecklistItem({
               type="text"
               value={item.text}
               onChange={e => updateCheckItemText(item, e.target.value)}
-              className={`text-sm w-full bg-transparent outline-none border-b border-transparent focus:border-primary/30 transition-colors ${item.is_done ? 'line-through text-muted-foreground' : ''} ${hasChildren ? 'font-medium' : ''}`}
+              disabled={isNA}
+              className={cn(
+                'text-sm w-full bg-transparent outline-none border-b border-transparent focus:border-primary/30 transition-colors',
+                (item.is_done || isNA) && 'line-through text-muted-foreground',
+                hasChildren && 'font-medium',
+              )}
             />
+            {isNA && <Badge variant="outline" className="text-[9px] h-4 px-1 shrink-0">N/A</Badge>}
             {hasChildren && childStats && (
               <span className="text-[10px] text-muted-foreground whitespace-nowrap">
                 {childStats.done}/{childStats.total}
