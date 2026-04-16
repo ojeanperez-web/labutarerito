@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { LayoutGrid, List, GanttChart, Plus, Filter, X, AlertTriangle, Loader2, Link2 } from 'lucide-react';
+import { LayoutGrid, List, GanttChart, Plus, Filter, X, AlertTriangle, Loader2, Link2, ArrowUpDown } from 'lucide-react';
 import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-pangea/dnd';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -102,6 +102,7 @@ export default function Tarefas() {
   const [filterPriority, setFilterPriority] = useState<string>('all');
   const [filterOwner, setFilterOwner] = useState<string>('all');
   const [filterPhase, setFilterPhase] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<string>('created_desc');
 
   const hasFilters = filterProject !== 'all' || filterPriority !== 'all' || filterOwner !== 'all' || filterPhase !== 'all';
   const clearFilters = () => { setFilterProject('all'); setFilterPriority('all'); setFilterOwner('all'); setFilterPhase('all'); };
@@ -115,6 +116,49 @@ export default function Tarefas() {
       return true;
     });
   }, [tasks, filterProject, filterPriority, filterOwner, filterPhase]);
+
+  const sortedTasks = useMemo(() => {
+    const arr = [...filteredTasks];
+    const farFuture = 8640000000000000;
+    const numFromTitle = (t: string) => {
+      const m = (t || '').match(/\d+(\.\d+)?/);
+      return m ? parseFloat(m[0]) : NaN;
+    };
+    arr.sort((a: any, b: any) => {
+      switch (sortBy) {
+        case 'title_asc': return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+        case 'title_desc': return (b.title || '').localeCompare(a.title || '', 'pt-BR');
+        case 'created_desc': return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        case 'created_asc': return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+        case 'due_asc': {
+          const da = a.due_date ? new Date(a.due_date).getTime() : farFuture;
+          const db = b.due_date ? new Date(b.due_date).getTime() : farFuture;
+          return da - db;
+        }
+        case 'due_desc': {
+          const da = a.due_date ? new Date(a.due_date).getTime() : -farFuture;
+          const db = b.due_date ? new Date(b.due_date).getTime() : -farFuture;
+          return db - da;
+        }
+        case 'num_asc': {
+          const na = numFromTitle(a.title); const nb = numFromTitle(b.title);
+          if (isNaN(na) && isNaN(nb)) return 0;
+          if (isNaN(na)) return 1;
+          if (isNaN(nb)) return -1;
+          return na - nb;
+        }
+        case 'num_desc': {
+          const na = numFromTitle(a.title); const nb = numFromTitle(b.title);
+          if (isNaN(na) && isNaN(nb)) return 0;
+          if (isNaN(na)) return 1;
+          if (isNaN(nb)) return -1;
+          return nb - na;
+        }
+        default: return 0;
+      }
+    });
+    return arr;
+  }, [filteredTasks, sortBy]);
 
   const taskOwnerIds = [...new Set(tasks.map((t: any) => t.owner_id).filter(Boolean))];
 
@@ -197,7 +241,7 @@ export default function Tarefas() {
     toast({ title: `Tarefa movida para ${statusLabels[newStatus]}`, description: `"${task?.title}"` });
   };
 
-  const getTasksForColumn = (status: TaskStatus) => filteredTasks.filter((t: any) => t.status === status);
+  const getTasksForColumn = (status: TaskStatus) => sortedTasks.filter((t: any) => t.status === status);
 
   if (isLoading) {
     return <div className="flex items-center justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
@@ -267,6 +311,22 @@ export default function Tarefas() {
             ))}
           </SelectContent>
         </Select>
+        <div className="flex items-center gap-1">
+          <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" />
+          <Select value={sortBy} onValueChange={setSortBy}>
+            <SelectTrigger className="h-8 w-[180px] text-xs"><SelectValue placeholder="Ordenar" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="created_desc">Mais recentes</SelectItem>
+              <SelectItem value="created_asc">Mais antigas</SelectItem>
+              <SelectItem value="title_asc">Título A-Z</SelectItem>
+              <SelectItem value="title_desc">Título Z-A</SelectItem>
+              <SelectItem value="due_asc">Prazo (mais próximo)</SelectItem>
+              <SelectItem value="due_desc">Prazo (mais distante)</SelectItem>
+              <SelectItem value="num_asc">Numerais ↑</SelectItem>
+              <SelectItem value="num_desc">Numerais ↓</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         {hasFilters && (
           <Button variant="ghost" size="sm" onClick={clearFilters} className="h-8 px-2 text-xs gap-1 text-muted-foreground">
             <X className="h-3 w-3" /> Limpar
@@ -341,7 +401,7 @@ export default function Tarefas() {
               </tr>
             </thead>
             <tbody>
-              {filteredTasks.map((task: any) => {
+              {sortedTasks.map((task: any) => {
                 const owner = profiles.find((p: any) => p.id === task.owner_id);
                 return (
                   <tr key={task.id} className="border-b hover:bg-muted/30 cursor-pointer transition-colors" onClick={() => openTask(task)}>
@@ -359,7 +419,7 @@ export default function Tarefas() {
       )}
 
       {/* Timeline View */}
-      {view === 'timeline' && <TaskTimeline tasks={filteredTasks} onTaskClick={openTask} />}
+      {view === 'timeline' && <TaskTimeline tasks={sortedTasks} onTaskClick={openTask} />}
 
       <TaskDetailDrawer task={selectedTask} open={drawerOpen} onOpenChange={setDrawerOpen} />
       <NewTaskModal open={newTaskOpen} onOpenChange={setNewTaskOpen} onTaskCreated={handleTaskCreated} templateData={templateData} />
