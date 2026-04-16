@@ -233,6 +233,44 @@ function ChecklistItem({
                 </PopoverContent>
               </Popover>
 
+              {/* Collaborators (multi) */}
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors">
+                    <Users className="h-3 w-3" />
+                    {collaboratorIds.length > 0 ? (
+                      <span>+{collaboratorIds.length}</span>
+                    ) : (
+                      <span>Adicionar</span>
+                    )}
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent className="w-56 p-1 max-h-64 overflow-auto" align="start">
+                  <p className="text-[10px] text-muted-foreground px-2 py-1">Colaboradores adicionais</p>
+                  <div className="space-y-0.5">
+                    {assignableProfiles
+                      .filter((p: any) => p.id !== item.assigned_to)
+                      .map((p: any) => {
+                        const selected = collaboratorIds.includes(p.id);
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => toggleCollaborator(p.id)}
+                            className={`w-full text-left text-xs px-2 py-1.5 rounded hover:bg-muted flex items-center gap-2 ${selected ? 'bg-primary/10' : ''}`}
+                          >
+                            <span className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center text-[9px] font-semibold text-primary shrink-0">
+                              {getInitials(p.name)}
+                            </span>
+                            <span className="flex-1">{p.name}</span>
+                            {selected && <span className="text-primary">✓</span>}
+                          </button>
+                        );
+                      })}
+                  </div>
+                </PopoverContent>
+              </Popover>
+
               {/* Due date */}
               <div className="flex items-center gap-1">
                 <input
@@ -245,6 +283,22 @@ function ChecklistItem({
                   <CalendarDays className="h-3 w-3 text-muted-foreground pointer-events-none -ml-5" />
                 )}
               </div>
+            </div>
+          )}
+          {!hasChildren && collaboratorIds.length > 0 && (
+            <div className="flex flex-wrap gap-1 mt-1 ml-0.5">
+              {collaboratorIds.map(cid => {
+                const cp = profiles.find((p: any) => p.id === cid);
+                if (!cp) return null;
+                return (
+                  <Badge key={cid} variant="secondary" className="text-[9px] gap-0.5 pr-0.5 h-4">
+                    {cp.name.split(' ')[0]}
+                    <button onClick={() => toggleCollaborator(cid)} className="hover:text-destructive">
+                      <X className="h-2 w-2" />
+                    </button>
+                  </Badge>
+                );
+              })}
             </div>
           )}
           {hasChildren && childStats && childStats.total > 0 && (
