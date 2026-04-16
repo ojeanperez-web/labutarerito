@@ -34,6 +34,10 @@ const ROLE_COLORS: Record<AppRole, string> = {
 
 export default function UserManagement() {
   const queryClient = useQueryClient();
+  const { role: currentRole, profile: currentProfile } = useAuth();
+  const isDirector = currentRole === 'DIRECTOR';
+  const isCoordinator = currentRole === 'COORDINATOR';
+
   const [search, setSearch] = useState('');
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ userId: string; name: string } | null>(null);
@@ -61,7 +65,14 @@ export default function UserManagement() {
     return { ...p, role: (userRole?.role || 'COLLABORATOR') as AppRole };
   });
 
-  const filtered = usersWithRoles.filter(
+  // Coordinators only see their own subordinates (manager_id = their profile.id)
+  const scopedUsers = isDirector
+    ? usersWithRoles
+    : isCoordinator
+      ? usersWithRoles.filter((u) => u.manager_id === currentProfile?.id)
+      : [];
+
+  const filtered = scopedUsers.filter(
     (u) =>
       u.name.toLowerCase().includes(search.toLowerCase()) ||
       u.email.toLowerCase().includes(search.toLowerCase())
