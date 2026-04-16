@@ -42,13 +42,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const fetchRole = async (userId: string) => {
-    const { data } = await supabase
-      .from('user_roles')
-      .select('role')
-      .eq('user_id', userId)
-      .limit(1)
-      .single();
-    if (data) setRole(data.role as AppRole);
+    // Use SECURITY DEFINER function that returns the highest role by hierarchy
+    const { data, error } = await supabase.rpc('get_user_role', { _user_id: userId });
+    if (!error && data) {
+      setRole(data as AppRole);
+    } else {
+      setRole(null);
+    }
   };
 
   useEffect(() => {
