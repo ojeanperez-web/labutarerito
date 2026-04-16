@@ -618,6 +618,8 @@ export default function Tarefas() {
                                   })}
                                   onDueDateChange={handleQuickDueDate}
                                   onAssigneesUpdate={handleAssigneesUpdate}
+                                  canMarkNA={canMarkNA}
+                                  onToggleNA={handleToggleNA}
                                 />
                               </div>
                             )}
@@ -645,6 +647,7 @@ export default function Tarefas() {
                 <th className="text-left p-3 font-medium text-muted-foreground">Prioridade</th>
                 <th className="text-left p-3 font-medium text-muted-foreground">Responsável</th>
                 <th className="text-left p-3 font-medium text-muted-foreground">Prazo</th>
+                <th className="text-left p-3 font-medium text-muted-foreground w-20">Ações</th>
               </tr>
             </thead>
             <tbody>
