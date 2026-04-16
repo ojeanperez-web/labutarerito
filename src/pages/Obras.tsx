@@ -121,6 +121,8 @@ export default function Obras() {
   const { data: allProjectSquads } = useAllProjectSquads();
   const createProject = useCreateProject();
   const updateProject = useUpdateProject();
+  const addMember = useAddProjectMember();
+  const addSquad = useAddProjectSquad();
   const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
@@ -133,6 +135,8 @@ export default function Obras() {
   const [importTemplateModalOpen, setImportTemplateModalOpen] = useState(false);
   const [previsionModalOpen, setPrevisionModalOpen] = useState(false);
   const [form, setForm] = useState({ name: '', address: '', client_name: '', start_date: '', end_date: '', budget: '', description: '', status: 'PLANNING' });
+  const [teamProfileIds, setTeamProfileIds] = useState<string[]>([]);
+  const [teamSquadIds, setTeamSquadIds] = useState<string[]>([]);
 
   const allProjects = (projects as any[] || []).map(p => ({
     ...p,
