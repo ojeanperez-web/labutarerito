@@ -75,6 +75,123 @@ function AssigneesStack({ owner, collaborators, max = 3 }: { owner: any; collabo
   );
 }
 
+function QuickAssignees({
+  task, profiles, onUpdate,
+}: { task: any; profiles: any[]; onUpdate: (taskId: string, patch: { owner_id?: string | null; collaborator_ids?: string[] }) => void }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+
+  const owner = profiles.find((p) => p.id === task.owner_id);
+  const collaboratorIds: string[] = task.collaborator_ids || [];
+  const collaborators = collaboratorIds.map((id) => profiles.find((p) => p.id === id)).filter(Boolean);
+
+  const filtered = profiles.filter((p: any) =>
+    !search || (p.name || '').toLowerCase().includes(search.toLowerCase()),
+  );
+
+  const toggleCollaborator = (profileId: string) => {
+    if (profileId === task.owner_id) return; // owner não vai pra lista de collabs
+    const next = collaboratorIds.includes(profileId)
+      ? collaboratorIds.filter((id) => id !== profileId)
+      : [...collaboratorIds, profileId];
+    onUpdate(task.id, { collaborator_ids: next });
+  };
+
+  const setOwner = (profileId: string) => {
+    // remove do collaborator_ids se estiver lá
+    const cleaned = collaboratorIds.filter((id) => id !== profileId);
+    onUpdate(task.id, { owner_id: profileId, collaborator_ids: cleaned });
+  };
+
+  const clearOwner = () => onUpdate(task.id, { owner_id: null });
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          onClick={(e) => e.stopPropagation()}
+          className="inline-flex items-center rounded transition-opacity hover:opacity-80"
+          title="Editar responsáveis"
+        >
+          {owner || collaborators.length > 0 ? (
+            <AssigneesStack owner={owner} collaborators={collaborators} />
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-muted-foreground/60 hover:bg-muted hover:text-foreground">
+              <UserPlus className="h-3 w-3" /> Atribuir
+            </span>
+          )}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-72 p-0" align="end" onClick={(e) => e.stopPropagation()}>
+        <div className="border-b p-2">
+          <input
+            type="text"
+            placeholder="Buscar pessoa..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full rounded border-0 bg-transparent px-1 py-1 text-xs outline-none focus:ring-0"
+            autoFocus
+          />
+        </div>
+        <div className="max-h-64 overflow-y-auto p-1">
+          {filtered.length === 0 && (
+            <p className="px-2 py-3 text-center text-xs text-muted-foreground">Nenhuma pessoa encontrada</p>
+          )}
+          {filtered.map((p: any) => {
+            const isOwner = p.id === task.owner_id;
+            const isCollab = collaboratorIds.includes(p.id);
+            const initials = (p.name || '?').split(' ').map((s: string) => s[0]).join('').slice(0, 2).toUpperCase();
+            return (
+              <div
+                key={p.id}
+                className="flex items-center gap-2 rounded px-2 py-1.5 hover:bg-muted/60"
+              >
+                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">
+                  {initials}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-medium">{p.name}</p>
+                  {isOwner && <p className="text-[9px] text-primary font-medium">Responsável</p>}
+                  {isCollab && !isOwner && <p className="text-[9px] text-muted-foreground">Colaborador</p>}
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => isOwner ? clearOwner() : setOwner(p.id)}
+                    className={cn(
+                      'rounded px-1.5 py-0.5 text-[9px] font-medium transition-colors',
+                      isOwner
+                        ? 'bg-primary text-primary-foreground'
+                        : 'border border-border text-muted-foreground hover:border-primary hover:text-primary',
+                    )}
+                    title={isOwner ? 'Remover como responsável' : 'Definir como responsável'}
+                  >
+                    Resp.
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleCollaborator(p.id)}
+                    disabled={isOwner}
+                    className={cn(
+                      'flex h-5 w-5 items-center justify-center rounded transition-colors',
+                      isCollab ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-muted',
+                      isOwner && 'opacity-30 cursor-not-allowed',
+                    )}
+                    title={isCollab ? 'Remover colaborador' : 'Adicionar colaborador'}
+                  >
+                    {isCollab ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function QuickDueDate({ task, onChange }: { task: any; onChange: (iso: string | null) => void }) {
   const [open, setOpen] = useState(false);
   const value = task.due_date ? new Date(task.due_date + 'T00:00:00') : undefined;
