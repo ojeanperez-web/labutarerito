@@ -311,6 +311,22 @@ export default function Tarefas() {
             ))}
           </SelectContent>
         </Select>
+        <div className="flex items-center gap-1">
+          <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" />
+          <Select value={sortBy} onValueChange={setSortBy}>
+            <SelectTrigger className="h-8 w-[180px] text-xs"><SelectValue placeholder="Ordenar" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="created_desc">Mais recentes</SelectItem>
+              <SelectItem value="created_asc">Mais antigas</SelectItem>
+              <SelectItem value="title_asc">Título A-Z</SelectItem>
+              <SelectItem value="title_desc">Título Z-A</SelectItem>
+              <SelectItem value="due_asc">Prazo (mais próximo)</SelectItem>
+              <SelectItem value="due_desc">Prazo (mais distante)</SelectItem>
+              <SelectItem value="num_asc">Numerais ↑</SelectItem>
+              <SelectItem value="num_desc">Numerais ↓</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         {hasFilters && (
           <Button variant="ghost" size="sm" onClick={clearFilters} className="h-8 px-2 text-xs gap-1 text-muted-foreground">
             <X className="h-3 w-3" /> Limpar
