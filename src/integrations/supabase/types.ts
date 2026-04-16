@@ -1426,6 +1426,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_protected_profile: { Args: { _profile_id: string }; Returns: boolean }
       user_can_see_project: {
         Args: { _project_id: string; _user_id: string }
         Returns: boolean
