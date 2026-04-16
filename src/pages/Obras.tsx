@@ -180,7 +180,7 @@ export default function Obras() {
   const handleCreate = async () => {
     if (!form.name.trim()) return;
     try {
-      await createProject.mutateAsync({
+      const project = await createProject.mutateAsync({
         name: form.name,
         description: form.description,
         address: form.address,
@@ -190,8 +190,24 @@ export default function Obras() {
         budget: Number(form.budget) || 0,
         status: form.status as ProjectStatus,
       });
+
+      // Vincula equipe selecionada
+      const projectId = (project as any)?.id;
+      if (projectId) {
+        await Promise.all([
+          ...teamProfileIds.map((pid) =>
+            addMember.mutateAsync({ project_id: projectId, profile_id: pid, role: 'COORDINATOR' }).catch(() => null)
+          ),
+          ...teamSquadIds.map((sid) =>
+            addSquad.mutateAsync({ project_id: projectId, squad_id: sid }).catch(() => null)
+          ),
+        ]);
+      }
+
       toast({ title: 'Obra criada com sucesso!' });
       setForm({ name: '', address: '', client_name: '', start_date: '', end_date: '', budget: '', description: '', status: 'PLANNING' });
+      setTeamProfileIds([]);
+      setTeamSquadIds([]);
       setDialogOpen(false);
     } catch (e: any) {
       toast({ title: 'Erro ao criar obra', description: e.message, variant: 'destructive' });
