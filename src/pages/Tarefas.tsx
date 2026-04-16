@@ -370,6 +370,10 @@ export default function Tarefas() {
     toast({ title: iso ? 'Prazo atualizado' : 'Prazo removido', description: iso ? new Date(iso + 'T00:00:00').toLocaleDateString('pt-BR') : undefined });
   };
 
+  const handleAssigneesUpdate = (taskId: string, patch: { owner_id?: string | null; collaborator_ids?: string[] }) => {
+    updateTask.mutate({ id: taskId, ...patch } as any);
+  };
+
   const handleTaskCreated = (taskData: Task) => {
     createTask.mutate({
       title: taskData.title,
