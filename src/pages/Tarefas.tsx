@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { LayoutGrid, List, GanttChart, Plus, Filter, X, AlertTriangle, Loader2, Link2, ArrowUpDown } from 'lucide-react';
+import { LayoutGrid, List, GanttChart, Plus, Filter, X, AlertTriangle, Loader2, Link2, ArrowUpDown, CalendarIcon } from 'lucide-react';
 import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-pangea/dnd';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { cn } from '@/lib/utils';
 import { useTasks, useUpdateTask, useCreateTask, useCreateStatusEvent, useProjects, useProfiles, useAllProjectPhases, useTaskDependencies } from '@/hooks/use-supabase-data';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRito } from '@/contexts/RitoContext';
@@ -72,8 +75,61 @@ function AssigneesStack({ owner, collaborators, max = 3 }: { owner: any; collabo
   );
 }
 
-function TaskCard({ task, profiles, projects, isDragging, onClick, blockedByDeps }: {
+function QuickDueDate({ task, onChange }: { task: any; onChange: (iso: string | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const value = task.due_date ? new Date(task.due_date + 'T00:00:00') : undefined;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const isOverdue = value && task.status !== 'DONE' && value < today;
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          onClick={(e) => e.stopPropagation()}
+          className={cn(
+            'inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] transition-colors hover:bg-muted',
+            value ? (isOverdue ? 'text-destructive font-medium' : 'text-muted-foreground') : 'text-muted-foreground/60 hover:text-foreground',
+          )}
+          title={value ? 'Alterar prazo' : 'Definir prazo'}
+        >
+          <CalendarIcon className="h-3 w-3" />
+          {value
+            ? value.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })
+            : 'Prazo'}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start" onClick={(e) => e.stopPropagation()}>
+        <Calendar
+          mode="single"
+          selected={value}
+          onSelect={(d) => {
+            onChange(d ? d.toISOString().slice(0, 10) : null);
+            setOpen(false);
+          }}
+          initialFocus
+          className={cn('p-3 pointer-events-auto')}
+        />
+        {value && (
+          <div className="border-t p-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full text-xs text-muted-foreground"
+              onClick={(e) => { e.stopPropagation(); onChange(null); setOpen(false); }}
+            >
+              <X className="h-3 w-3 mr-1" /> Remover prazo
+            </Button>
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function TaskCard({ task, profiles, projects, isDragging, onClick, blockedByDeps, onDueDateChange }: {
   task: any; profiles: any[]; projects: any[]; isDragging?: boolean; onClick?: () => void; blockedByDeps?: boolean;
+  onDueDateChange: (taskId: string, iso: string | null) => void;
 }) {
   const owner = profiles.find(p => p.id === task.owner_id);
   const project = projects.find(p => p.id === task.project_id);
@@ -99,11 +155,7 @@ function TaskCard({ task, profiles, projects, isDragging, onClick, blockedByDeps
             <span className={`text-xs font-semibold ${priorityColors[task.priority]}`}>
               {task.priority === 'critical' ? '🔴' : task.priority === 'high' ? '●' : task.priority === 'medium' ? '◑' : '○'}
             </span>
-            {task.due_date && (
-              <span className="text-[10px] text-muted-foreground">
-                {new Date(task.due_date).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}
-              </span>
-            )}
+            <QuickDueDate task={task} onChange={(iso) => onDueDateChange(task.id, iso)} />
           </div>
           {(owner || collaborators.length > 0) && (
             <AssigneesStack owner={owner} collaborators={collaborators} />
@@ -200,6 +252,11 @@ export default function Tarefas() {
   const taskOwnerIds = [...new Set(tasks.map((t: any) => t.owner_id).filter(Boolean))];
 
   const openTask = (task: any) => { setSelectedTask(task); setDrawerOpen(true); };
+
+  const handleQuickDueDate = (taskId: string, iso: string | null) => {
+    updateTask.mutate({ id: taskId, due_date: iso } as any);
+    toast({ title: iso ? 'Prazo atualizado' : 'Prazo removido', description: iso ? new Date(iso + 'T00:00:00').toLocaleDateString('pt-BR') : undefined });
+  };
 
   const handleTaskCreated = (taskData: Task) => {
     createTask.mutate({
@@ -408,6 +465,7 @@ export default function Tarefas() {
                                     const depTask = tasks.find((t: any) => t.id === d.depends_on_task_id);
                                     return depTask && depTask.status !== 'DONE';
                                   })}
+                                  onDueDateChange={handleQuickDueDate}
                                 />
                               </div>
                             )}
