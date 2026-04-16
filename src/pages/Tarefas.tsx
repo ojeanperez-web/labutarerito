@@ -241,7 +241,7 @@ export default function Tarefas() {
     toast({ title: `Tarefa movida para ${statusLabels[newStatus]}`, description: `"${task?.title}"` });
   };
 
-  const getTasksForColumn = (status: TaskStatus) => filteredTasks.filter((t: any) => t.status === status);
+  const getTasksForColumn = (status: TaskStatus) => sortedTasks.filter((t: any) => t.status === status);
 
   if (isLoading) {
     return <div className="flex items-center justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
@@ -401,7 +401,7 @@ export default function Tarefas() {
               </tr>
             </thead>
             <tbody>
-              {filteredTasks.map((task: any) => {
+              {sortedTasks.map((task: any) => {
                 const owner = profiles.find((p: any) => p.id === task.owner_id);
                 return (
                   <tr key={task.id} className="border-b hover:bg-muted/30 cursor-pointer transition-colors" onClick={() => openTask(task)}>
@@ -419,7 +419,7 @@ export default function Tarefas() {
       )}
 
       {/* Timeline View */}
-      {view === 'timeline' && <TaskTimeline tasks={filteredTasks} onTaskClick={openTask} />}
+      {view === 'timeline' && <TaskTimeline tasks={sortedTasks} onTaskClick={openTask} />}
 
       <TaskDetailDrawer task={selectedTask} open={drawerOpen} onOpenChange={setDrawerOpen} />
       <NewTaskModal open={newTaskOpen} onOpenChange={setNewTaskOpen} onTaskCreated={handleTaskCreated} templateData={templateData} />
