@@ -448,6 +448,15 @@ export default function Obras() {
                   </div>
 
                   {p.budget > 0 && <div className="text-xs text-muted-foreground">Orçamento: <span className="font-medium text-foreground">{formatCurrency(p.budget)}</span></div>}
+
+                  <div className="pt-1 border-t border-border/50">
+                    <ProjectTeamPreview
+                      members={(allProjectMembers || []).filter((m: any) => m.project_id === p.id)}
+                      squads={(allProjectSquads || []).filter((ps: any) => ps.project_id === p.id)}
+                      profiles={(allProfiles as any[]) || []}
+                      squadsList={(allSquads as any[]) || []}
+                    />
+                  </div>
                 </CardContent>
               </Card>
             );
