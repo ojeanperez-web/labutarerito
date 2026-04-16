@@ -244,15 +244,12 @@ function QuickDueDate({ task, onChange }: { task: any; onChange: (iso: string | 
   );
 }
 
-function TaskCard({ task, profiles, projects, isDragging, onClick, blockedByDeps, onDueDateChange }: {
+function TaskCard({ task, profiles, projects, isDragging, onClick, blockedByDeps, onDueDateChange, onAssigneesUpdate }: {
   task: any; profiles: any[]; projects: any[]; isDragging?: boolean; onClick?: () => void; blockedByDeps?: boolean;
   onDueDateChange: (taskId: string, iso: string | null) => void;
+  onAssigneesUpdate: (taskId: string, patch: { owner_id?: string | null; collaborator_ids?: string[] }) => void;
 }) {
-  const owner = profiles.find(p => p.id === task.owner_id);
   const project = projects.find(p => p.id === task.project_id);
-  const collaborators = (task.collaborator_ids || [])
-    .map((id: string) => profiles.find((p) => p.id === id))
-    .filter(Boolean);
 
   return (
     <Card onClick={onClick} className={`cursor-grab active:cursor-grabbing transition-shadow border border-border/60 ${isDragging ? 'shadow-lg ring-2 ring-primary/20 rotate-1' : 'hover:shadow-md'} ${blockedByDeps ? 'border-destructive/40' : ''}`}>
@@ -274,9 +271,7 @@ function TaskCard({ task, profiles, projects, isDragging, onClick, blockedByDeps
             </span>
             <QuickDueDate task={task} onChange={(iso) => onDueDateChange(task.id, iso)} />
           </div>
-          {(owner || collaborators.length > 0) && (
-            <AssigneesStack owner={owner} collaborators={collaborators} />
-          )}
+          <QuickAssignees task={task} profiles={profiles} onUpdate={onAssigneesUpdate} />
         </div>
       </CardContent>
     </Card>
