@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Plus, Calendar, User, Target, Flag } from 'lucide-react';
+import { Plus, Calendar, User, Target, Flag, Users, X } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Badge } from '@/components/ui/badge';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog';
@@ -42,6 +44,7 @@ export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus 
   const [dueDate, setDueDate] = useState('');
   const [projectId, setProjectId] = useState('');
   const [ownerId, setOwnerId] = useState('');
+  const [collaboratorIds, setCollaboratorIds] = useState<string[]>([]);
 
   // Apply template data when it changes
   const [lastTemplate, setLastTemplate] = useState<TaskTemplateData | null>(null);
@@ -62,7 +65,17 @@ export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus 
     setPriority('medium'); setDueDate('');
     setProjectId(projects[0]?.id || '');
     setOwnerId(profile?.id || '');
+    setCollaboratorIds([]);
   };
+
+  const toggleCollaborator = (id: string) => {
+    setCollaboratorIds(prev =>
+      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+    );
+  };
+
+  const getInitials = (name: string) =>
+    name?.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase() || '?';
 
   const handleSubmit = () => {
     if (!title.trim()) {
@@ -85,7 +98,7 @@ export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus 
       project_id: projectId,
       created_by: profile?.id || '',
       owner_id: ownerId || profile?.id || '',
-      collaborator_ids: [],
+      collaborator_ids: collaboratorIds.filter(id => id !== ownerId),
       title: title.trim().slice(0, 200),
       description: description.trim().slice(0, 1000),
       purpose: purpose.trim().slice(0, 500),
