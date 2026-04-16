@@ -183,8 +183,60 @@ export function NewTaskModal({ open, onOpenChange, onTaskCreated, defaultStatus 
             <div className="space-y-1.5">
               <Label className="flex items-center gap-1"><Calendar className="h-3 w-3" /> Prazo *</Label>
               <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className={`h-9 text-sm ${!dueDate ? 'border-destructive' : ''}`} required />
-            </div>
           </div>
+
+          <div className="space-y-1.5">
+            <Label className="flex items-center gap-1"><Users className="h-3 w-3" /> Colaboradores</Label>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="h-9 w-full justify-start font-normal text-sm">
+                  {collaboratorIds.length === 0 ? (
+                    <span className="text-muted-foreground">Adicionar pessoas (opcional)</span>
+                  ) : (
+                    <span>{collaboratorIds.length} pessoa(s) selecionada(s)</span>
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-72 p-1 max-h-64 overflow-auto" align="start">
+                <div className="space-y-0.5">
+                  {profiles.filter((p: any) => p.id !== ownerId).map((p: any) => {
+                    const selected = collaboratorIds.includes(p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => toggleCollaborator(p.id)}
+                        className={`w-full text-left text-xs px-2 py-1.5 rounded hover:bg-muted flex items-center gap-2 ${selected ? 'bg-primary/10' : ''}`}
+                      >
+                        <span className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center text-[9px] font-semibold text-primary shrink-0">
+                          {getInitials(p.name)}
+                        </span>
+                        <span className="flex-1">{p.name}</span>
+                        {selected && <span className="text-primary">✓</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </PopoverContent>
+            </Popover>
+            {collaboratorIds.length > 0 && (
+              <div className="flex flex-wrap gap-1 mt-1.5">
+                {collaboratorIds.map(id => {
+                  const p = profiles.find((u: any) => u.id === id);
+                  if (!p) return null;
+                  return (
+                    <Badge key={id} variant="secondary" className="text-[10px] gap-1 pr-1">
+                      {p.name}
+                      <button type="button" onClick={() => toggleCollaborator(id)} className="hover:text-destructive">
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    </Badge>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
         </div>
 
         <DialogFooter>
