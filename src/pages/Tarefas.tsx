@@ -440,12 +440,22 @@ export default function Tarefas() {
             <tbody>
               {sortedTasks.map((task: any) => {
                 const owner = profiles.find((p: any) => p.id === task.owner_id);
+                const collaborators = (task.collaborator_ids || [])
+                  .map((id: string) => profiles.find((p: any) => p.id === id))
+                  .filter(Boolean);
                 return (
                   <tr key={task.id} className="border-b hover:bg-muted/30 cursor-pointer transition-colors" onClick={() => openTask(task)}>
                     <td className="p-3 font-medium">{task.title}</td>
                     <td className="p-3"><Badge variant="secondary" className="text-[10px]">{task.status}</Badge></td>
                     <td className="p-3"><span className={`text-xs font-semibold ${priorityColors[task.priority]}`}>{task.priority}</span></td>
-                    <td className="p-3 text-muted-foreground">{owner?.name || '—'}</td>
+                    <td className="p-3">
+                      {(owner || collaborators.length > 0) ? (
+                        <div className="flex items-center gap-2">
+                          <AssigneesStack owner={owner} collaborators={collaborators} />
+                          <span className="text-xs text-muted-foreground">{owner?.name || '—'}</span>
+                        </div>
+                      ) : <span className="text-muted-foreground">—</span>}
+                    </td>
                     <td className="p-3 text-muted-foreground">{task.due_date ? new Date(task.due_date).toLocaleDateString('pt-BR') : '—'}</td>
                   </tr>
                 );
