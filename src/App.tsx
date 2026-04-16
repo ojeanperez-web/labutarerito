@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { RitoProvider } from "@/contexts/RitoContext";
 import AppLayout from "@/components/layout/AppLayout";
+import DirectorRoute from "@/components/layout/DirectorRoute";
 import Home from "@/pages/Home";
 import Auth from "@/pages/Auth";
 import Onboarding from "@/pages/Onboarding";
@@ -39,10 +40,10 @@ const App = () => (
               <Route path="/tarefas" element={<Tarefas />} />
               <Route path="/dashboards" element={<Dashboards />} />
               <Route path="/ritmo" element={<Ritmo />} />
-              <Route path="/nr1" element={<NR1 />} />
+              <Route path="/nr1" element={<DirectorRoute><NR1 /></DirectorRoute>} />
               <Route path="/obras" element={<Obras />} />
-              <Route path="/financeiro" element={<Financeiro />} />
-              <Route path="/timesheet" element={<Timesheet />} />
+              <Route path="/financeiro" element={<DirectorRoute><Financeiro /></DirectorRoute>} />
+              <Route path="/timesheet" element={<DirectorRoute><Timesheet /></DirectorRoute>} />
               <Route path="/configuracoes" element={<Configuracoes />} />
             </Route>
             <Route path="*" element={<NotFound />} />
