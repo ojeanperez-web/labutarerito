@@ -87,7 +87,7 @@ export interface Task {
   start_at: string | null;
   completed_at: string | null;
   reopened_count: number;
-  is_na: boolean;
+  is_na?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -103,7 +103,7 @@ export interface TaskChecklistItem {
   task_id: string;
   text: string;
   is_done: boolean;
-  is_na: boolean;
+  is_na?: boolean;
 }
 
 export interface TaskComment {
