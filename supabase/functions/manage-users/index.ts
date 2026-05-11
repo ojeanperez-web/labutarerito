@@ -142,6 +142,32 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (action === "reset_password") {
+      if (!isDirector) {
+        return new Response(JSON.stringify({ error: "Apenas Diretores podem alterar senhas" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const { user_id, password } = body;
+      if (!user_id || !password || String(password).length < 6) {
+        return new Response(JSON.stringify({ error: "user_id e password (min 6) obrigatórios" }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const { error: updErr } = await adminClient.auth.admin.updateUserById(user_id, { password });
+      if (updErr) {
+        return new Response(JSON.stringify({ error: updErr.message }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ success: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     return new Response(JSON.stringify({ error: "Ação inválida" }), {
       status: 400,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
