@@ -1,57 +1,30 @@
+## Objetivo
 
+Limpar o template padrão usado no Rito (WBS Labutare 2) removendo dois tipos de itens que o JP pediu para tirar antes do teste:
 
-## Problema
+- Todos os checklists/itens chamados **"HISTÓRICO DO PROJETO"** (~70+ ocorrências em todos os níveis da EAP).
+- Todas as tarefas e checklists chamados **"ANTIGOS"** (~10 ocorrências, normalmente como subgrupo dentro de uma tarefa).
 
-Hoje todas as obras e tarefas aparecem para qualquer usuário autenticado porque as policies de SELECT em `projects`, `tasks`, `project_phases`, `budget_items`, `measurements` e `task_checklist_items` usam `USING (true)`. Apenas Diretores e Gerentes deveriam ver tudo. Coordenadores e Colaboradores devem enxergar apenas o que lhes diz respeito.
+## Escopo
 
-## Regra de visibilidade (acordada com o contexto do projeto)
+Arquivo único: `src/data/wbs-templates-labutare2.ts`.
 
-- **DIRECTOR / MANAGER**: enxergam todos os projetos e tarefas (mantém o comportamento atual de gestão).
-- **COORDINATOR**: vê um projeto se for `responsible_id`, se pertencer a um squad cujo `squad_id` ele é membro, ou se tiver alguma tarefa nele em que seja `owner` / `collaborator`. Vê tarefas em que é `owner_id`, está em `collaborator_ids`, é membro de algum `task_squads`, ou pertence a um item de checklist (`assigned_to` / `collaborator_ids`).
-- **COLLABORATOR**: mesmas regras do Coordenador (pertencimento por responsabilidade direta, squad da tarefa ou checklist).
-- **HR_SST**: mantém comportamento atual (acesso aos módulos de bem-estar/NR-1, sem obras).
+Para cada nó da árvore (em qualquer profundidade), remover qualquer entry cujo `name` seja exatamente `HISTÓRICO DO PROJETO` ou `ANTIGOS` (case-insensitive, com/sem acento por garantia). Quando o item removido tiver filhos, os filhos também saem (eles eram conteúdo legado anexado a esse nó).
 
-Isso bate com a Stack Overflow knowledge: as policies novas serão PERMISSIVE, mas usarão um helper SECURITY DEFINER que retorna boolean — evitando recursão e centralizando a lógica.
+Os códigos EAP (1.1, 2.2.1, etc.) dos demais itens **não serão renumerados** — manter os códigos originais para preservar referência/templates já importados. Só haverá "buracos" na numeração.
 
-## O que vou implementar
+## Implementação técnica
 
-### 1. Migração SQL
+1. Reescrever a constante exportada percorrendo a estrutura recursivamente e filtrando os nós alvo. Pode ser feito manualmente (edição direta) ou via pequena função utilitária local apenas para gerar o arquivo limpo.
+2. Como abordagem mais segura para revisão, fazer a limpeza por edição direta no arquivo (line-replace por bloco), garantindo que cada `{ code: '...', name: 'HISTÓRICO DO PROJETO' }` (ou `ANTIGOS`) e seu sub-array `children` adjacente sejam removidos juntos.
+3. Não há mudança de schema, RLS, hooks, componentes ou tipos. Nenhuma migração SQL.
+4. Templates já importados em projetos existentes no banco **não** serão alterados (o pedido é sobre o padrão para novos projetos/teste). Caso o JP queira limpar também o que já foi gerado, isso vira um passo separado.
 
-**Helper functions (SECURITY DEFINER):**
-- `public.user_can_see_project(_user_id uuid, _project_id uuid) returns boolean` — true se DIRECTOR/MANAGER, ou se `_user_id` é responsible, membro do squad do projeto, owner/collaborator de qualquer task no projeto, ou assignee/collaborator de qualquer checklist item de tasks do projeto.
-- `public.user_can_see_task(_user_id uuid, _task_id uuid) returns boolean` — true se DIRECTOR/MANAGER, owner_id == profile do usuário, profile do usuário em `collaborator_ids`, membro de squad em `task_squads`, ou assignee/collaborator de algum checklist item da task.
+## Validação
 
-**Policies reescritas (DROP + CREATE) para SELECT:**
-- `projects`: `USING (public.user_can_see_project(auth.uid(), id))`
-- `tasks`: `USING (public.user_can_see_task(auth.uid(), id))`
-- `project_phases`: `USING (DIRECTOR/MANAGER OR user_can_see_project(auth.uid(), project_id))`
-- `budget_items`: idem (precisa ver o projeto)
-- `measurements`: idem
-- `task_checklist_items`: `USING (DIRECTOR/MANAGER OR user_can_see_task(auth.uid(), task_id) OR assigned_to == profile OR profile in collaborator_ids)`
-- `task_squads`, `task_dependencies`, `task_status_events`, `task_comments`, `task_decisions`: filtrar via `user_can_see_task`.
+- Abrir Configurações → Templates / iniciar uma nova obra com o template Labutare 2 e confirmar que não aparece mais "HISTÓRICO DO PROJETO" nem "ANTIGOS" em nenhum nível.
+- `rg -n "HISTÓRICO DO PROJETO|ANTIGOS" src/data/wbs-templates-labutare2.ts` deve retornar vazio.
 
-As policies de INSERT/UPDATE/DELETE ficam intactas (Coordenadores continuam podendo criar empreendimentos, conforme alinhado anteriormente).
+## Pergunta antes de implementar
 
-### 2. Sem mudança no front-end
-
-Como a RLS passa a filtrar no servidor, `useProjects()`, `useTasks()`, `useTasksByPhase()` etc. continuam idênticos — o Mateus simplesmente deixará de receber registros que não lhe pertencem. Isso evita lógica duplicada no cliente e fecha qualquer rota direta por URL.
-
-### 3. Diretor não-impactado
-
-O usuário master (DIRECTOR) continua vendo tudo via `has_role(..., 'DIRECTOR')` no helper.
-
-## Notas técnicas
-
-- Funções marcadas `STABLE SECURITY DEFINER SET search_path = public` para evitar recursão (mesmo padrão de `get_visible_user_ids` e `has_role` já usados).
-- Usar `EXISTS (...)` em vez de joins para performance.
-- Como `tasks.collaborator_ids` e `task_checklist_items.collaborator_ids` são `uuid[]` de `profiles.id`, o helper traduz `auth.uid()` → `profiles.id` uma vez no início.
-- Coordenador que cria um novo empreendimento mas não se atribui pode acabar não vendo o próprio projeto — para evitar isso, a função também considera o usuário como visível se o profile correspondente é `responsible_id` do projeto, e quando UM Coordenador/Colaborador estiver em qualquer squad do projeto via squad_members.
-
-## Plano de validação
-
-1. Logar como Mateus (Coordenador) → deve ver apenas obras em que é responsável, está no squad, ou tem tarefas atribuídas.
-2. Logar como Diretor → continua vendo todas as obras e tarefas.
-3. Criar tarefa atribuída ao Mateus em uma obra que ele não via → a obra passa a aparecer para ele automaticamente.
-4. Testar Kanban (`/tarefas`) — deve mostrar apenas tarefas relevantes.
-5. Confirmar que `/obras`, dashboards e Gantt respeitam o mesmo escopo.
-
+Confirma que o pedido é só **remover do template padrão** (novos projetos), sem mexer em obras já criadas no banco? Se quiser, posso também rodar um script para limpar etapas/tarefas/checklists já existentes com esses nomes.
