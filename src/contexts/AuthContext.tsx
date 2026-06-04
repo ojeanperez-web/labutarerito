@@ -7,7 +7,7 @@ interface Profile {
   id: string;
   user_id: string;
   name: string;
-  email: string;
+  email?: string;
   avatar_url: string | null;
   org_id: string | null;
   squad_id: string | null;
@@ -35,7 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const fetchProfile = async (userId: string) => {
     const { data } = await supabase
       .from('profiles')
-      .select('*')
+      .select('id, user_id, name, avatar_url, manager_id, squad_id, org_id, created_at, updated_at')
       .eq('user_id', userId)
       .single();
     if (data) setProfile(data as Profile);

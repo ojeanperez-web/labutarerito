@@ -1414,6 +1414,13 @@ export type Database = {
         Args: { _coord_user_id: string; _squad_id: string }
         Returns: boolean
       }
+      get_profile_emails: {
+        Args: never
+        Returns: {
+          email: string
+          user_id: string
+        }[]
+      }
       get_user_role: {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["app_role"]
