@@ -148,11 +148,13 @@ export function useSquads() {
 }
 
 // ─── Profiles ───
+const PROFILE_COLUMNS = 'id, user_id, name, avatar_url, manager_id, squad_id, org_id, created_at, updated_at';
+
 export function useProfiles() {
   return useQuery({
     queryKey: ['profiles'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('profiles').select('*');
+      const { data, error } = await supabase.from('profiles').select(PROFILE_COLUMNS);
       if (error) throw error;
       return data;
     },
