@@ -7,7 +7,7 @@ interface Profile {
   id: string;
   user_id: string;
   name: string;
-  email: string;
+  email?: string;
   avatar_url: string | null;
   org_id: string | null;
   squad_id: string | null;
