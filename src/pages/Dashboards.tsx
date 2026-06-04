@@ -433,11 +433,6 @@ export default function Dashboards() {
                         ))}
                     </SelectContent>
                   </Select>
-                  {selectedProfile && selectedProfile.id !== currentProfile?.id && (
-                    <span className="text-xs text-muted-foreground">
-                      {selectedProfile.email}
-                    </span>
-                  )}
                 </div>
 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
