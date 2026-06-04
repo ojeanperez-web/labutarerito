@@ -47,7 +47,17 @@ export default function UserManagement() {
   const { data: profiles = [], isLoading: loadingProfiles } = useQuery({
     queryKey: ['all-profiles'],
     queryFn: async () => {
-      const { data } = await supabase.from('profiles').select('*');
+      const { data } = await supabase
+        .from('profiles')
+        .select('id, user_id, name, avatar_url, manager_id, squad_id, org_id, created_at, updated_at');
+      return data || [];
+    },
+  });
+
+  const { data: emails = [] } = useQuery({
+    queryKey: ['profile-emails'],
+    queryFn: async () => {
+      const { data } = await supabase.rpc('get_profile_emails');
       return data || [];
     },
   });
@@ -62,7 +72,8 @@ export default function UserManagement() {
 
   const usersWithRoles = profiles.map((p) => {
     const userRole = roles.find((r) => r.user_id === p.user_id);
-    return { ...p, role: (userRole?.role || 'COLLABORATOR') as AppRole };
+    const emailRow = emails.find((e: any) => e.user_id === p.user_id);
+    return { ...p, email: emailRow?.email || '', role: (userRole?.role || 'COLLABORATOR') as AppRole };
   });
 
   // Coordinators only see their own subordinates (manager_id = their profile.id)
